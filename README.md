@@ -1,0 +1,45 @@
+# AML Sanctions Screener
+
+A lightweight, privacy-first **TypeScript + React** sanctions screening tool designed to run **100% client-side on GitHub Pages**, with daily automated sanctions list updates via **GitHub Actions**.
+
+## Features
+- **Privacy by design:** Client names are screened locally in your browser and never sent to any external server.
+- **Official Public Lists:** Automatically aggregates **US OFAC SDN**, **UN Security Council Consolidated**, and **UK Sanctions List (FCDO)** via [`scripts/fetch-sanctions.mjs`](scripts/fetch-sanctions.mjs).
+- **AML-Tuned Matching Engine:**
+  - Exact & token-order-invariant matching (`LAST, First` vs `First Last`)
+  - Jaro-Winkler fuzzy matching for typos & spelling variations
+  - Phonetic matching for transliterations (e.g. `Mohammed` / `Muhammad`, `Aleksandr` / `Alexander`)
+  - Diacritic & punctuation normalization (`Müller` → `Muller`)
+  - Corporate suffix stripping (`LLC`, `Ltd`, `PJSC`, `GmbH`, etc.)
+  - Alias (AKA) screening with corroborating **Year of Birth** & **Country** indicators
+- **Single & Batch Screening:** Screen individual names or paste a multi-line client list.
+- **Audit-Friendly Export:** Export results as **CSV** or print/save a formatted **PDF screening record**.
+
+## Local Development
+
+```bash
+npm install
+npm run dev
+```
+
+By default, the repository includes a small sample dataset (`public/data/sanctions.json`) so you can test immediately. To download live official sanctions lists locally:
+
+```bash
+npm run update-data
+```
+
+## Deploying to GitHub Pages (Free)
+
+1. Push this repository to GitHub (`main` branch).
+2. In your GitHub repo, go to **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
+3. The workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) will automatically:
+   - Run unit tests
+   - Download the latest live OFAC, UN, and UK lists
+   - Build the static site and deploy to `https://<your-username>.github.io/aml/`
+   - Re-run automatically every day at **06:00 UTC** to keep lists fresh (or anytime via **Actions → Run workflow**).
+
+## Version & Changelog
+Current version: **v0.0.1 (Preview)** — see [CHANGELOG.md](CHANGELOG.md) for release history.
+
+## Disclaimer
+This tool is provided **"as is"** for informational and initial AML/KYC screening assistance only. The authors and operators make no warranties and are **not responsible or liable for the accuracy, completeness, or timeliness** of the sanctions data or screening results (including false negatives or false positives). Users are solely responsible for independently verifying all results against official government sanctions publications (OFAC, UN, UK FCDO) and consulting qualified compliance professionals before taking any action.

@@ -1,0 +1,485 @@
+import type {
+  MatchReason,
+  SanctionRecord,
+  SearchHit,
+  SearchQuery,
+  SecondaryMatchStatus,
+} from '../types';
+
+const LEGAL_SUFFIXES = new Set([
+  'llc',
+  'ltd',
+  'limited',
+  'inc',
+  'incorporated',
+  'corp',
+  'corporation',
+  'co',
+  'company',
+  'plc',
+  'gmbh',
+  'sa',
+  'sarl',
+  'ag',
+  'nv',
+  'bv',
+  'jsc',
+  'ojsc',
+  'pjsc',
+  'ooo',
+  'zao',
+  'pte',
+  'llp',
+  'lp',
+]);
+
+/**
+ * Normalizes a name for AML comparison:
+ * - Unicode NFD decomposition + diacritic stripping (e.g. Müller -> muller, José -> jose)
+ * - Punctuation/hyphens/commas converted to spaces
+ * - Lowercased and whitespace-collapsed
+ */
+export function normalizeName(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function tokenize(normalized: string): string[] {
+  if (!normalized) return [];
+  return normalized.split(' ').filter((t) => t.length > 0);
+}
+
+export function stripLegalSuffixes(tokens: string[]): string[] {
+  const filtered = tokens.filter((t) => !LEGAL_SUFFIXES.has(t));
+  return filtered.length > 0 ? filtered : tokens;
+}
+
+/**
+ * AML-tuned phonetic encoder designed to bridge common transliterations
+ * (e.g. Mohammed/Muhammad, Aleksandr/Alexander, Osama/Usama, Al-Qaida/Al-Qaeda, Hussein/Hussain).
+ */
+export function phoneticToken(token: string): string {
+  if (!token) return '';
+  let s = token.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!s) return '';
+
+  // Normalize common digraphs & transliterations
+  s = s
+    .replace(/^kn/, 'n')
+    .replace(/^wr/, 'r')
+    .replace(/^ps/, 's')
+    .replace(/ph/g, 'f')
+    .replace(/sch/g, 'x')
+    .replace(/sh/g, 'x')
+    .replace(/ch/g, 'x')
+    .replace(/kh/g, 'k')
+    .replace(/gh/g, 'g')
+    .replace(/ck/g, 'k')
+    .replace(/qu/g, 'k')
+    .replace(/q/g, 'k')
+    .replace(/ks/g, 'x')
+    .replace(/x/g, 'ks')
+    .replace(/c(?=[eiy])/g, 's')
+    .replace(/c/g, 'k')
+    .replace(/z/g, 's')
+    .replace(/w/g, 'v')
+    .replace(/j/g, 'y')
+    .replace(/oo|ou|ue|eu/g, 'u')
+    .replace(/ee|ea|ie|ei|ae|ai|ay/g, 'i');
+
+  // Collapse adjacent duplicate letters
+  s = s.replace(/(.)\1+/g, '$1');
+
+  // Keep normalized initial letter (merge initial vowels into 'a')
+  const first = 'aeiouy'.includes(s[0]) ? 'a' : s[0];
+  // Remove internal vowels and silent 'h'
+  const rest = s.slice(1).replace(/[aeiouyh]/g, '');
+  const combined = (first + rest).replace(/(.)\1+/g, '$1');
+  return combined.slice(0, 8);
+}
+
+/**
+ * Standard Jaro-Winkler string similarity (0 to 1).
+ * Widely used in AML/KYC screening because it rewards matching prefixes and tolerates transpositions.
+ */
+export function jaroWinkler(a: string, b: string): number {
+  if (a === b) return 1;
+  const lenA = a.length;
+  const lenB = b.length;
+  if (lenA === 0 || lenB === 0) return 0;
+
+  const matchDistance = Math.max(0, Math.floor(Math.max(lenA, lenB) / 2) - 1);
+  const aMatches = new Uint8Array(lenA);
+  const bMatches = new Uint8Array(lenB);
+
+  let matches = 0;
+  for (let i = 0; i < lenA; i++) {
+    const start = Math.max(0, i - matchDistance);
+    const end = Math.min(i + matchDistance + 1, lenB);
+    for (let j = start; j < end; j++) {
+      if (bMatches[j] || a[i] !== b[j]) continue;
+      aMatches[i] = 1;
+      bMatches[j] = 1;
+      matches++;
+      break;
+    }
+  }
+
+  if (matches === 0) return 0;
+
+  let transpositions = 0;
+  let k = 0;
+  for (let i = 0; i < lenA; i++) {
+    if (!aMatches[i]) continue;
+    while (!bMatches[k]) k++;
+    if (a[i] !== b[k]) transpositions++;
+    k++;
+  }
+
+  const jaro =
+    (matches / lenA + matches / lenB + (matches - transpositions / 2) / matches) / 3;
+
+  // Winkler prefix boost (up to 4 chars)
+  let prefix = 0;
+  const maxPrefix = Math.min(4, lenA, lenB);
+  while (prefix < maxPrefix && a[prefix] === b[prefix]) {
+    prefix++;
+  }
+
+  return jaro + prefix * 0.1 * (1 - jaro);
+}
+
+interface PreparedName {
+  raw: string;
+  isAlias: boolean;
+  norm: string;
+  sortedNorm: string;
+  tokens: string[];
+  coreTokens: string[];
+  phonetics: string[];
+}
+
+interface PreparedRecord {
+  record: SanctionRecord;
+  names: PreparedName[];
+  years: Set<string>;
+  countriesNorm: string[];
+}
+
+function prepareName(raw: string, isAlias: boolean): PreparedName {
+  const norm = normalizeName(raw);
+  const tokens = tokenize(norm);
+  const coreTokens = stripLegalSuffixes(tokens);
+  const sortedNorm = [...coreTokens].sort().join(' ');
+  const phonetics = coreTokens.map(phoneticToken);
+  return { raw, isAlias, norm, sortedNorm, tokens, coreTokens, phonetics };
+}
+
+function extractYears(dobs?: string[]): Set<string> {
+  const years = new Set<string>();
+  if (!dobs) return years;
+  for (const dob of dobs) {
+    const matches = dob.match(/\b(18|19|20)\d{2}\b/g);
+    if (matches) {
+      for (const y of matches) years.add(y);
+    }
+  }
+  return years;
+}
+
+function getIndexKeys(tokens: string[], phonetics: string[]): string[] {
+  const keys = new Set<string>();
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.length >= 2) {
+      keys.add(`p:${t.slice(0, 2)}`);
+    }
+    if (t.length >= 3) {
+      for (let j = 0; j <= t.length - 3; j++) {
+        keys.add(`g:${t.slice(j, j + 3)}`);
+      }
+    } else if (t.length >= 1) {
+      keys.add(`t:${t}`);
+    }
+    const ph = phonetics[i];
+    if (ph && ph.length >= 2) {
+      keys.add(`ph:${ph}`);
+      if (ph.length >= 3) {
+        keys.add(`php:${ph.slice(0, 3)}`);
+      }
+    }
+  }
+  return Array.from(keys);
+}
+
+function scoreNameMatch(
+  query: PreparedName,
+  candidate: PreparedName
+): { score: number; reason: MatchReason } {
+  if (!query.norm || !candidate.norm) {
+    return { score: 0, reason: 'Strong Fuzzy Match' };
+  }
+
+  // 1. Exact or token-order-invariant exact match (e.g. "SMITH, John" === "John Smith")
+  if (query.norm === candidate.norm || query.sortedNorm === candidate.sortedNorm) {
+    return {
+      score: 100,
+      reason: candidate.isAlias ? 'Exact Alias Match' : 'Exact Match',
+    };
+  }
+
+  // 2. Full-string Jaro-Winkler (raw order + token-sorted order)
+  const jwDirect = jaroWinkler(query.norm, candidate.norm);
+  const jwSorted = jaroWinkler(query.sortedNorm, candidate.sortedNorm);
+  const bestFullJw = Math.max(jwDirect, jwSorted);
+
+  // 3. Token-by-token bipartite similarity (handles middle names, extra titles, transliterations)
+  const qToks = query.coreTokens;
+  const cToks = candidate.coreTokens;
+  const qPh = query.phonetics;
+  const cPh = candidate.phonetics;
+
+  let querySum = 0;
+  let phoneticDrivenTokens = 0;
+  let exactTokenHits = 0;
+
+  for (let i = 0; i < qToks.length; i++) {
+    let bestLex = 0;
+    let bestPh = 0;
+    for (let j = 0; j < cToks.length; j++) {
+      if (qToks[i] === cToks[j]) {
+        bestLex = 1;
+        break;
+      }
+      const lex = jaroWinkler(qToks[i], cToks[j]);
+      if (lex > bestLex) bestLex = lex;
+
+      if (qPh[i].length >= 2 && qPh[i] === cPh[j]) {
+        bestPh = 0.92;
+      } else if (qPh[i].length >= 3 && cPh[j].length >= 3) {
+        const phJw = jaroWinkler(qPh[i], cPh[j]);
+        if (phJw >= 0.88 && phJw * 0.9 > bestPh) {
+          bestPh = phJw * 0.9;
+        }
+      }
+    }
+
+    if (bestLex === 1) exactTokenHits++;
+    if (bestPh > bestLex + 0.04) {
+      phoneticDrivenTokens++;
+      querySum += bestPh;
+    } else {
+      querySum += bestLex;
+    }
+  }
+
+  let candSum = 0;
+  for (let j = 0; j < cToks.length; j++) {
+    let best = 0;
+    for (let i = 0; i < qToks.length; i++) {
+      if (cToks[j] === qToks[i]) {
+        best = 1;
+        break;
+      }
+      const lex = jaroWinkler(cToks[j], qToks[i]);
+      const ph = cPh[j].length >= 2 && cPh[j] === qPh[i] ? 0.92 : 0;
+      const cur = Math.max(lex, ph);
+      if (cur > best) best = cur;
+    }
+    candSum += best;
+  }
+
+  const queryCoverage = qToks.length > 0 ? querySum / qToks.length : 0;
+  const candCoverage = cToks.length > 0 ? candSum / cToks.length : 0;
+
+  // For multi-token queries (e.g. "John Smith" matching "John Michael Smith"),
+  // weight query coverage strongly so extra middle names don't hide true hits.
+  // For single-token queries, balance both sides to limit noise from common first names.
+  let tokenScore: number;
+  if (qToks.length === 1 && cToks.length > 1) {
+    tokenScore = queryCoverage * 0.72 + candCoverage * 0.28;
+  } else {
+    tokenScore = queryCoverage * 0.8 + candCoverage * 0.2;
+  }
+
+  const combined = Math.max(bestFullJw, tokenScore);
+  const score = Math.min(99, Math.round(combined * 100));
+
+  let reason: MatchReason;
+  if (phoneticDrivenTokens > 0 && tokenScore >= bestFullJw) {
+    reason = 'Phonetic Match';
+  } else if (candidate.isAlias) {
+    reason = 'Fuzzy Alias Match';
+  } else if (exactTokenHits > 0 && tokenScore > bestFullJw) {
+    reason = 'Token Match';
+  } else {
+    reason = 'Strong Fuzzy Match';
+  }
+
+  return { score, reason };
+}
+
+function evaluateDob(queryYear: string | undefined, recordYears: Set<string>): SecondaryMatchStatus {
+  const cleaned = (queryYear || '').trim();
+  if (!cleaned || !/^\d{4}$/.test(cleaned)) return 'unverified';
+  if (recordYears.size === 0) return 'unverified';
+  return recordYears.has(cleaned) ? 'matched' : 'conflict';
+}
+
+function evaluateCountry(
+  queryCountry: string | undefined,
+  recordCountriesNorm: string[]
+): SecondaryMatchStatus {
+  const cleaned = normalizeName(queryCountry || '');
+  if (!cleaned) return 'unverified';
+  if (recordCountriesNorm.length === 0) return 'unverified';
+
+  for (const rc of recordCountriesNorm) {
+    if (rc === cleaned || rc.includes(cleaned) || cleaned.includes(rc)) {
+      return 'matched';
+    }
+  }
+  return 'conflict';
+}
+
+/**
+ * In-memory inverted index + AML scorer for fast client-side screening across 20k+ records.
+ */
+export class SanctionsIndex {
+  private prepared: PreparedRecord[] = [];
+  private postings = new Map<string, number[]>();
+
+  constructor(records: SanctionRecord[]) {
+    this.build(records);
+  }
+
+  private build(records: SanctionRecord[]) {
+    this.prepared = new Array(records.length);
+    const postingsMap = new Map<string, number[]>();
+
+    for (let idx = 0; idx < records.length; idx++) {
+      const record = records[idx];
+      const names: PreparedName[] = [prepareName(record.name, false)];
+      if (record.aliases) {
+        for (const alias of record.aliases) {
+          names.push(prepareName(alias, true));
+        }
+      }
+
+      const countriesNorm = (record.countries || [])
+        .map((c) => normalizeName(c))
+        .filter(Boolean);
+
+      this.prepared[idx] = {
+        record,
+        names,
+        years: extractYears(record.dobs),
+        countriesNorm,
+      };
+
+      const recordKeys = new Set<string>();
+      for (const n of names) {
+        for (const key of getIndexKeys(n.coreTokens, n.phonetics)) {
+          recordKeys.add(key);
+        }
+      }
+
+      for (const key of recordKeys) {
+        let arr = postingsMap.get(key);
+        if (!arr) {
+          arr = [];
+          postingsMap.set(key, arr);
+        }
+        arr.push(idx);
+      }
+    }
+
+    this.postings = postingsMap;
+  }
+
+  get size(): number {
+    return this.prepared.length;
+  }
+
+  search(query: SearchQuery): SearchHit[] {
+    const trimmed = query.name.trim();
+    if (!trimmed) return [];
+
+    const preparedQuery = prepareName(trimmed, false);
+    if (!preparedQuery.norm) return [];
+
+    const allowedSources = new Set(query.sources);
+    const maxResults = query.maxResults ?? 100;
+
+    // Candidate retrieval via inverted index
+    const candidateIndices = new Set<number>();
+    const queryKeys = getIndexKeys(preparedQuery.coreTokens, preparedQuery.phonetics);
+    for (const key of queryKeys) {
+      const list = this.postings.get(key);
+      if (list) {
+        for (let i = 0; i < list.length; i++) {
+          candidateIndices.add(list[i]);
+        }
+      }
+    }
+
+    const hits: SearchHit[] = [];
+
+    for (const idx of candidateIndices) {
+      const item = this.prepared[idx];
+      const rec = item.record;
+
+      if (!allowedSources.has(rec.source)) continue;
+      if (query.entityType !== 'all' && rec.type !== query.entityType) continue;
+
+      let bestScore = 0;
+      let bestName = rec.name;
+      let bestIsAlias = false;
+      let bestReason: MatchReason = 'Strong Fuzzy Match';
+
+      for (let n = 0; n < item.names.length; n++) {
+        const candidateName = item.names[n];
+        const result = scoreNameMatch(preparedQuery, candidateName);
+        if (
+          result.score > bestScore ||
+          (result.score === bestScore && bestIsAlias && !candidateName.isAlias)
+        ) {
+          bestScore = result.score;
+          bestName = candidateName.raw;
+          bestIsAlias = candidateName.isAlias;
+          bestReason = result.reason;
+          if (bestScore === 100 && !bestIsAlias) break;
+        }
+      }
+
+      if (bestScore >= query.threshold) {
+        hits.push({
+          record: rec,
+          score: bestScore,
+          matchedName: bestName,
+          isAlias: bestIsAlias,
+          reason: bestReason,
+          dobStatus: evaluateDob(query.yearOfBirth, item.years),
+          countryStatus: evaluateCountry(query.country, item.countriesNorm),
+        });
+      }
+    }
+
+    hits.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      // Prefer records whose DOB/country corroborate the query
+      const aBoost = (a.dobStatus === 'matched' ? 2 : 0) + (a.countryStatus === 'matched' ? 1 : 0);
+      const bBoost = (b.dobStatus === 'matched' ? 2 : 0) + (b.countryStatus === 'matched' ? 1 : 0);
+      if (bBoost !== aBoost) return bBoost - aBoost;
+      return a.record.name.localeCompare(b.record.name);
+    });
+
+    return hits.slice(0, maxResults);
+  }
+}

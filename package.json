@@ -1,0 +1,26 @@
+{
+  "name": "aml-sanctions-screener",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Client-side AML sanctions screening tool hosted on GitHub Pages with daily automated updates via GitHub Actions.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "update-data": "node scripts/fetch-sanctions.mjs"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.8"
+  }
+}

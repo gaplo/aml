@@ -1,0 +1,156 @@
+{
+  "mode": "sample",
+  "generatedAt": "2026-12-08T00:00:00.000Z",
+  "totalCount": 12,
+  "sources": [
+    {
+      "source": "OFAC",
+      "label": "US OFAC SDN",
+      "count": 5,
+      "status": "sample",
+      "fetchedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "source": "UN",
+      "label": "UN Consolidated",
+      "count": 4,
+      "status": "sample",
+      "fetchedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "source": "UK",
+      "label": "UK Sanctions List",
+      "count": 3,
+      "status": "sample",
+      "fetchedAt": "2026-12-08T00:00:00.000Z"
+    }
+  ],
+  "records": [
+    {
+      "id": "OFAC-10001",
+      "source": "OFAC",
+      "type": "individual",
+      "name": "MADURO MOROS, Nicolas",
+      "aliases": ["Nicolas Maduro", "MADURO, Nicolas"],
+      "programs": ["VENEZUELA"],
+      "countries": ["Venezuela"],
+      "dobs": ["1962-11-23"],
+      "remarks": "Sample record — run `npm run update-data` or deploy via GitHub Actions for live official lists."
+    },
+    {
+      "id": "OFAC-10002",
+      "source": "OFAC",
+      "type": "individual",
+      "name": "AL-ASSAD, Bashar",
+      "aliases": ["Bashar al-Assad", "Bashar Hafez al-Assad"],
+      "programs": ["SYRIA"],
+      "countries": ["Syria"],
+      "dobs": ["1965-09-11"],
+      "remarks": "Sample record for local development."
+    },
+    {
+      "id": "OFAC-10003",
+      "source": "OFAC",
+      "type": "entity",
+      "name": "TORNADO CASH",
+      "aliases": ["Tornado.cash", "Tornado Cash Protocol"],
+      "programs": ["CYBER2", "DPRK3"],
+      "countries": ["Unknown"],
+      "remarks": "Virtual currency mixer. Sample record for local development."
+    },
+    {
+      "id": "OFAC-10004",
+      "source": "OFAC",
+      "type": "entity",
+      "name": "LAZARUS GROUP",
+      "aliases": ["HIDDEN COBRA", "Guardians of Peace", "APT38"],
+      "programs": ["DPRK3", "CYBER2"],
+      "countries": ["Korea, North"],
+      "remarks": "Sample record for local development."
+    },
+    {
+      "id": "OFAC-10005",
+      "source": "OFAC",
+      "type": "vessel",
+      "name": "WISE HONEST",
+      "aliases": ["M/V Wise Honest"],
+      "programs": ["DPRK2"],
+      "countries": ["Korea, North"],
+      "remarks": "Bulk carrier. Sample record for local development."
+    },
+    {
+      "id": "UN-QDi.001",
+      "source": "UN",
+      "type": "individual",
+      "name": "MOHAMMED, Khalid Shaikh",
+      "aliases": ["Khalid Sheikh Mohammad", "Mukhtar", "Salem Ali"],
+      "programs": ["UN Al-Qaida"],
+      "countries": ["Kuwait", "Pakistan"],
+      "dobs": ["1965-04-14", "1964-03-01"],
+      "remarks": "Sample record demonstrating transliteration and alias matching."
+    },
+    {
+      "id": "UN-KPi.002",
+      "source": "UN",
+      "type": "individual",
+      "name": "RI, Je-Son",
+      "aliases": ["Ri Je Son", "Lee Je-Son"],
+      "programs": ["UN DPRK"],
+      "countries": ["Democratic People's Republic of Korea"],
+      "dobs": ["1938"],
+      "remarks": "Sample record for local development."
+    },
+    {
+      "id": "UN-QDe.003",
+      "source": "UN",
+      "type": "entity",
+      "name": "AL-QAIDA",
+      "aliases": ["Al-Qaeda", "The Base", "Islamic Army"],
+      "programs": ["UN Al-Qaida"],
+      "countries": ["Afghanistan"],
+      "remarks": "Sample record for local development."
+    },
+    {
+      "id": "UN-SOe.004",
+      "source": "UN",
+      "type": "entity",
+      "name": "AL-SHABAAB",
+      "aliases": ["Harakat Al-Shabaab Al-Mujahideen", "Al-Shabab"],
+      "programs": ["UN Somalia"],
+      "countries": ["Somalia"],
+      "remarks": "Sample record for local development."
+    },
+    {
+      "id": "UK-15001",
+      "source": "UK",
+      "type": "individual",
+      "name": "ABRAMOVICH, Roman Arkadyevich",
+      "aliases": ["Roman Abramovich"],
+      "programs": ["Russia"],
+      "countries": ["Russia", "Israel", "Portugal"],
+      "dobs": ["1966-10-24"],
+      "remarks": "Sample record for local development."
+    },
+    {
+      "id": "UK-15002",
+      "source": "UK",
+      "type": "entity",
+      "name": "SBERBANK OF RUSSIA PJSC",
+      "aliases": ["Sberbank", "Public Joint-Stock Company Sberbank of Russia"],
+      "programs": ["Russia"],
+      "countries": ["Russia"],
+      "remarks": "Sample record demonstrating corporate suffix stripping."
+    },
+    {
+      "id": "UK-15003",
+      "source": "UK",
+      "type": "individual",
+      "name": "MÜLLER, Hans-Jürgen",
+      "aliases": ["Hans Jurgen Mueller"],
+      "programs": ["Test Diacritics"],
+      "countries": ["Germany"],
+      "dobs": ["1972-05-19"],
+      "remarks": "Sample synthetic test entry for diacritics and hyphenation."
+    }
+  ]
+}

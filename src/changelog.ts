@@ -1,0 +1,26 @@
+import pkg from '../package.json';
+
+export const APP_VERSION: string = pkg.version;
+
+export interface ChangelogEntry {
+  version: string;
+  label?: string;
+  date: string;
+  changes: string[];
+}
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '0.0.1',
+    label: 'Preview',
+    date: '2026-12-08',
+    changes: [
+      'Initial preview release of the 100% client-side AML Sanctions Screener.',
+      'Added Single Client Search and Batch Screening modes.',
+      'Implemented AML fuzzy, phonetic, diacritic, token-order, corporate-suffix, and alias (AKA) matching.',
+      'Added Year of Birth and Country corroboration indicators.',
+      'Added automated US OFAC SDN, UN Consolidated, and UK Sanctions List (FCDO) fetcher with daily GitHub Actions deployment.',
+      'Added CSV export, printable PDF screening records, accuracy disclaimer, and in-app Changelog viewer.',
+    ],
+  },
+];

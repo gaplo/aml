@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import { jaroWinkler, normalizeName, phoneticToken, SanctionsIndex } from './matcher';
+import type { SanctionRecord } from '../types';
+
+const SAMPLE_RECORDS: SanctionRecord[] = [
+  {
+    id: 'OFAC-1',
+    source: 'OFAC',
+    type: 'individual',
+    name: 'MADURO MOROS, Nicolas',
+    aliases: ['Nicolas Maduro'],
+    programs: ['VENEZUELA'],
+    countries: ['Venezuela'],
+    dobs: ['1962-11-23'],
+  },
+  {
+    id: 'UN-1',
+    source: 'UN',
+    type: 'individual',
+    name: 'MOHAMMED, Khalid Shaikh',
+    aliases: ['Khalid Sheikh Mohammad', 'Mukhtar'],
+    programs: ['UN Al-Qaida'],
+    countries: ['Kuwait', 'Pakistan'],
+    dobs: ['1965-04-14'],
+  },
+  {
+    id: 'UK-1',
+    source: 'UK',
+    type: 'entity',
+    name: 'SBERBANK OF RUSSIA PJSC',
+    aliases: ['Sberbank'],
+    programs: ['Russia'],
+    countries: ['Russia'],
+  },
+  {
+    id: 'UK-2',
+    source: 'UK',
+    type: 'individual',
+    name: 'MÜLLER, Hans-Jürgen',
+    aliases: ['Hans Jurgen Mueller'],
+    programs: ['Test'],
+    countries: ['Germany'],
+    dobs: ['1972-05-19'],
+  },
+];
+
+describe('AML matcher utilities', () => {
+  it('normalizes diacritics, punctuation, and case', () => {
+    expect(normalizeName('MÜLLER, Hans-Jürgen')).toBe('muller hans jurgen');
+    expect(normalizeName('José García-López')).toBe('jose garcia lopez');
+  });
+
+  it('produces matching phonetic codes for common AML transliterations', () => {
+    expect(phoneticToken('mohammed')).toBe(phoneticToken('muhammad'));
+    expect(phoneticToken('osama')).toBe(phoneticToken('usama'));
+    expect(phoneticToken('hussein')).toBe(phoneticToken('hussain'));
+    expect(phoneticToken('aleksandr')).toBe(phoneticToken('alexander'));
+  });
+
+  it('computes Jaro-Winkler similarity accurately', () => {
+    expect(jaroWinkler('martha', 'marhta')).toBeGreaterThan(0.95);
+    expect(jaroWinkler('exact', 'exact')).toBe(1);
+    expect(jaroWinkler('abc', 'xyz')).toBe(0);
+  });
+});
+
+describe('SanctionsIndex search', () => {
+  const index = new SanctionsIndex(SAMPLE_RECORDS);
+  const allSources = ['OFAC', 'UN', 'UK'] as const;
+
+  it('matches reversed LAST, First names as 100% exact match', () => {
+    const hits = index.search({
+      name: 'Nicolas Maduro Moros',
+      threshold: 75,
+      entityType: 'all',
+      sources: [...allSources],
+    });
+    expect(hits.length).toBe(1);
+    expect(hits[0].record.id).toBe('OFAC-1');
+    expect(hits[0].score).toBe(100);
+    expect(hits[0].reason).toBe('Exact Match');
+  });
+
+  it('matches aliases and flags isAlias=true', () => {
+    const hits = index.search({
+      name: 'Mukhtar',
+      threshold: 75,
+      entityType: 'all',
+      sources: [...allSources],
+    });
+    expect(hits.length).toBe(1);
+    expect(hits[0].record.id).toBe('UN-1');
+    expect(hits[0].isAlias).toBe(true);
+    expect(hits[0].matchedName).toBe('Mukhtar');
+  });
+
+  it('matches transliterations / typos phonetically (Muhammad vs Mohammed)', () => {
+    const hits = index.search({
+      name: 'Khalid Sheikh Muhammad',
+      threshold: 75,
+      entityType: 'all',
+      sources: [...allSources],
+    });
+    expect(hits.length).toBe(1);
+    expect(hits[0].record.id).toBe('UN-1');
+    expect(hits[0].score).toBeGreaterThanOrEqual(90);
+  });
+
+  it('handles diacritics and hyphens transparently', () => {
+    const hits = index.search({
+      name: 'Hans Jurgen Muller',
+      threshold: 80,
+      entityType: 'all',
+      sources: [...allSources],
+    });
+    expect(hits.length).toBe(1);
+    expect(hits[0].record.id).toBe('UK-2');
+    expect(hits[0].score).toBe(100);
+  });
+
+  it('strips corporate legal suffixes during entity screening', () => {
+    const hits = index.search({
+      name: 'Sberbank of Russia LLC',
+      threshold: 85,
+      entityType: 'entity',
+      sources: [...allSources],
+    });
+    expect(hits.length).toBe(1);
+    expect(hits[0].record.id).toBe('UK-1');
+    expect(hits[0].score).toBe(100);
+  });
+
+  it('evaluates Year of Birth and Country corroboration/conflicts', () => {
+    const matched = index.search({
+      name: 'Nicolas Maduro',
+      threshold: 75,
+      entityType: 'all',
+      sources: [...allSources],
+      yearOfBirth: '1962',
+      country: 'Venezuela',
+    });
+    expect(matched[0].dobStatus).toBe('matched');
+    expect(matched[0].countryStatus).toBe('matched');
+
+    const conflict = index.search({
+      name: 'Nicolas Maduro',
+      threshold: 75,
+      entityType: 'all',
+      sources: [...allSources],
+      yearOfBirth: '1990',
+      country: 'Canada',
+    });
+    expect(conflict[0].dobStatus).toBe('conflict');
+    expect(conflict[0].countryStatus).toBe('conflict');
+  });
+
+  it('respects source and entityType filters', () => {
+    const onlyUn = index.search({
+      name: 'Nicolas Maduro',
+      threshold: 75,
+      entityType: 'all',
+      sources: ['UN'],
+    });
+    expect(onlyUn).toHaveLength(0);
+
+    const onlyEntities = index.search({
+      name: 'Nicolas Maduro',
+      threshold: 75,
+      entityType: 'entity',
+      sources: [...allSources],
+    });
+    expect(onlyEntities).toHaveLength(0);
+  });
+
+  it('screens 20,000 records quickly (< 250ms)', () => {
+    const bulk: SanctionRecord[] = [...SAMPLE_RECORDS];
+    for (let i = 0; i < 20_000; i++) {
+      bulk.push({
+        id: `OFAC-SYN-${i}`,
+        source: 'OFAC',
+        type: i % 3 === 0 ? 'entity' : 'individual',
+        name: `SYNTHETIC${i}, Person${i % 100}`,
+        aliases: [`Alias${i} Holdings Ltd`],
+        countries: ['Unknown'],
+      });
+    }
+    const largeIndex = new SanctionsIndex(bulk);
+    const t0 = performance.now();
+    const hits = largeIndex.search({
+      name: 'Khalid Sheikh Muhammad',
+      threshold: 75,
+      entityType: 'all',
+      sources: ['OFAC', 'UN', 'UK'],
+    });
+    const elapsed = performance.now() - t0;
+    expect(hits.length).toBeGreaterThanOrEqual(1);
+    expect(hits[0].record.id).toBe('UN-1');
+    expect(elapsed).toBeLessThan(250);
+  });
+});
