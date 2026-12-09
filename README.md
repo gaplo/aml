@@ -39,7 +39,7 @@ npm run update-data
    - Re-run automatically every day at **06:00 UTC** to keep lists fresh (or anytime via **Actions → Run workflow**).
 
 ## Version & Changelog
-Current version: **v0.0.1 (Preview)** — see [CHANGELOG.md](CHANGELOG.md) for release history.
+Current version: **v0.0.2 (Preview)** — see [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Disclaimer
 This tool is provided **"as is"** for informational and initial AML/KYC screening assistance only. The authors and operators make no warranties and are **not responsible or liable for the accuracy, completeness, or timeliness** of the sanctions data or screening results (including false negatives or false positives). Users are solely responsible for independently verifying all results against official government sanctions publications (OFAC, UN, UK FCDO) and consulting qualified compliance professionals before taking any action.

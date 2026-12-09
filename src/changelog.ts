@@ -11,6 +11,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.2',
+    label: 'Preview',
+    date: '2026-12-08',
+    changes: [
+      'Added a Reset button next to Screen Name (and in Batch Screening) to clear inputs and results.',
+      'Fixed GitHub Actions workflow checkout for SHA-256 Git repositories.',
+    ],
+  },
+  {
     version: '0.0.1',
     label: 'Preview',
     date: '2026-12-08',

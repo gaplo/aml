@@ -141,6 +141,22 @@ export default function App() {
     runSingleSearch();
   }
 
+  function handleSingleReset() {
+    setNameInput('');
+    setSubmittedName('');
+    setYearOfBirth('');
+    setCountry('');
+    setSingleHits(null);
+    setScreenedAt(null);
+    setSearchDurationMs(null);
+  }
+
+  function handleBatchReset() {
+    setBatchText('');
+    setBatchResults(null);
+    setScreenedAt(null);
+  }
+
   function runBatchSearch() {
     if (!index) return;
     const lines = batchText
@@ -302,6 +318,16 @@ export default function App() {
               <button type="submit" className="btn btn-primary" disabled={!index}>
                 Screen Name
               </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleSingleReset}
+                disabled={
+                  !nameInput && !submittedName && !yearOfBirth && !country && singleHits === null
+                }
+              >
+                Reset
+              </button>
             </div>
 
             <div className="filters-grid">
@@ -449,6 +475,14 @@ export default function App() {
               }
             >
               Load Sample List
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={handleBatchReset}
+              disabled={!batchText && batchResults === null}
+            >
+              Reset
             </button>
           </div>
         </section>

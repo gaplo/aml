@@ -4,6 +4,14 @@ All notable changes to the **AML Sanctions Screener** will be documented in this
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.2] - 2026-12-08 (Preview)
+
+### Added
+- Added a **Reset** button next to **Screen Name** (and in Batch Screening) to quickly clear inputs and screening results.
+
+### Fixed
+- Updated GitHub Actions workflow checkout to support SHA-256 Git repositories.
+
 ## [0.0.1] - 2026-12-08 (Preview)
 
 ### Added
