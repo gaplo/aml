@@ -449,4 +449,12 @@ describe('App UI', () => {
     expect(bytes[0]).toBe(0x50);
     expect(bytes[1]).toBe(0x4b);
   });
+
+  it('renders the CR Filing (PDF) tab and allows switching into upload mode', async () => {
+    render(<App />);
+    const crTab = screen.getByRole('button', { name: 'CR Filing (PDF)' });
+    fireEvent.click(crTab);
+    expect(screen.getByText(/Upload Hong Kong CR Filing PDF/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose CR Filing PDF' })).toBeTruthy();
+  });
 });

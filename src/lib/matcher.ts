@@ -6,6 +6,98 @@ import type {
   SecondaryMatchStatus,
 } from '../types';
 
+const GENERIC_TOKENS = new Set([
+  // Connectors & articles
+  'of',
+  'the',
+  'and',
+  'for',
+  'in',
+  'de',
+  'la',
+  'al',
+  'el',
+  'bin',
+  'ibn',
+  // High-frequency corporate / organizational boilerplate
+  'foundation',
+  'charitable',
+  'charity',
+  'advisors',
+  'advisor',
+  'advisory',
+  'holdings',
+  'holding',
+  'group',
+  'international',
+  'global',
+  'trading',
+  'trade',
+  'services',
+  'service',
+  'investments',
+  'investment',
+  'capital',
+  'financial',
+  'finance',
+  'management',
+  'consulting',
+  'consultants',
+  'partners',
+  'enterprise',
+  'enterprises',
+  'industries',
+  'industrial',
+  'commercial',
+  'development',
+  'solutions',
+  'systems',
+  'technologies',
+  'technology',
+  'logistics',
+  'shipping',
+  'marine',
+  'energy',
+  'resources',
+  'trust',
+  'association',
+  'society',
+  'committee',
+  'organization',
+  'organisation',
+  'council',
+  'ministry',
+  'department',
+  'institute',
+  'center',
+  'centre',
+  'branch',
+  'office',
+  'fund',
+  'funds',
+  'network',
+  'construction',
+  'engineering',
+  'general',
+  'national',
+  'united',
+  'public',
+  'joint',
+  'stock',
+]);
+
+function tokenWeight(token: string, docFreq?: Map<string, number>, totalRecords = 0): number {
+  if (GENERIC_TOKENS.has(token)) return 0.35;
+  if (token.length <= 2) return 0.55;
+  if (docFreq && totalRecords >= 500) {
+    const freq = docFreq.get(token) ?? 0;
+    const ratio = freq / totalRecords;
+    if (ratio >= 0.02) return 0.35;
+    if (ratio >= 0.008) return 0.55;
+  }
+  return 1.0;
+}
+
 const LEGAL_SUFFIXES = new Set([
   'llc',
   'ltd',
@@ -77,7 +169,6 @@ export function phoneticToken(token: string): string {
     .replace(/ph/g, 'f')
     .replace(/sch/g, 'x')
     .replace(/sh/g, 'x')
-    .replace(/ch/g, 'x')
     .replace(/kh/g, 'k')
     .replace(/gh/g, 'g')
     .replace(/ck/g, 'k')
@@ -221,7 +312,9 @@ function getIndexKeys(tokens: string[], phonetics: string[]): string[] {
 
 function scoreNameMatch(
   query: PreparedName,
-  candidate: PreparedName
+  candidate: PreparedName,
+  docFreq?: Map<string, number>,
+  totalRecords = 0
 ): { score: number; reason: MatchReason } {
   if (!query.norm || !candidate.norm) {
     return { score: 0, reason: 'Strong Fuzzy Match' };
@@ -235,22 +328,26 @@ function scoreNameMatch(
     };
   }
 
-  // 2. Full-string Jaro-Winkler (raw order + token-sorted order)
+  // 2. Full-string Jaro-Winkler (only authoritative for single-token / compound-word comparisons;
+  // for multi-word names, full-string JW falsely inflates unrelated names sharing a 3-char prefix)
   const jwDirect = jaroWinkler(query.norm, candidate.norm);
   const jwSorted = jaroWinkler(query.sortedNorm, candidate.sortedNorm);
   const bestFullJw = Math.max(jwDirect, jwSorted);
 
-  // 3. Token-by-token bipartite similarity (handles middle names, extra titles, transliterations)
+  // 3. Weighted token-by-token bipartite similarity (down-weights generic corporate boilerplate
+  //    like "Foundation", "Charitable", "Advisors", "Holdings", and high-frequency stop tokens)
   const qToks = query.coreTokens;
   const cToks = candidate.coreTokens;
   const qPh = query.phonetics;
   const cPh = candidate.phonetics;
 
-  let querySum = 0;
+  let queryWeightedSum = 0;
+  let queryWeightTotal = 0;
   let phoneticDrivenTokens = 0;
   let exactTokenHits = 0;
 
   for (let i = 0; i < qToks.length; i++) {
+    const w = tokenWeight(qToks[i], docFreq, totalRecords);
     let bestLex = 0;
     let bestPh = 0;
     for (let j = 0; j < cToks.length; j++) {
@@ -272,16 +369,24 @@ function scoreNameMatch(
     }
 
     if (bestLex === 1) exactTokenHits++;
+    let tokBest: number;
     if (bestPh > bestLex + 0.04) {
       phoneticDrivenTokens++;
-      querySum += bestPh;
+      tokBest = bestPh;
     } else {
-      querySum += bestLex;
+      tokBest = bestLex;
     }
+    // Zero out weak noise below 0.68 so unrelated tokens don't add phantom partial credit
+    if (tokBest < 0.68) tokBest = 0;
+
+    queryWeightedSum += w * tokBest;
+    queryWeightTotal += w;
   }
 
-  let candSum = 0;
+  let candWeightedSum = 0;
+  let candWeightTotal = 0;
   for (let j = 0; j < cToks.length; j++) {
+    const w = tokenWeight(cToks[j], docFreq, totalRecords);
     let best = 0;
     for (let i = 0; i < qToks.length; i++) {
       if (cToks[j] === qToks[i]) {
@@ -293,31 +398,32 @@ function scoreNameMatch(
       const cur = Math.max(lex, ph);
       if (cur > best) best = cur;
     }
-    candSum += best;
+    if (best < 0.68) best = 0;
+    candWeightedSum += w * best;
+    candWeightTotal += w;
   }
 
-  const queryCoverage = qToks.length > 0 ? querySum / qToks.length : 0;
-  const candCoverage = cToks.length > 0 ? candSum / cToks.length : 0;
+  const queryCoverage = queryWeightTotal > 0 ? queryWeightedSum / queryWeightTotal : 0;
+  const candCoverage = candWeightTotal > 0 ? candWeightedSum / candWeightTotal : 0;
 
-  // For multi-token queries (e.g. "John Smith" matching "John Michael Smith"),
-  // weight query coverage strongly so extra middle names don't hide true hits.
-  // For single-token queries, balance both sides to limit noise from common first names.
   let tokenScore: number;
   if (qToks.length === 1 && cToks.length > 1) {
-    tokenScore = queryCoverage * 0.72 + candCoverage * 0.28;
+    tokenScore = queryCoverage * 0.65 + candCoverage * 0.35;
   } else {
-    tokenScore = queryCoverage * 0.8 + candCoverage * 0.2;
+    tokenScore = queryCoverage * 0.64 + candCoverage * 0.36;
   }
 
-  const combined = Math.max(bestFullJw, tokenScore);
+  // Only allow full-string Jaro-Winkler to override tokenScore for single-token / compound names
+  const isSingleTokenComparison = qToks.length === 1 || cToks.length === 1;
+  const combined = isSingleTokenComparison ? Math.max(bestFullJw, tokenScore) : tokenScore;
   const score = Math.min(99, Math.round(combined * 100));
 
   let reason: MatchReason;
-  if (phoneticDrivenTokens > 0 && tokenScore >= bestFullJw) {
+  if (phoneticDrivenTokens > 0 && (!isSingleTokenComparison || tokenScore >= bestFullJw)) {
     reason = 'Phonetic Match';
   } else if (candidate.isAlias) {
     reason = 'Fuzzy Alias Match';
-  } else if (exactTokenHits > 0 && tokenScore > bestFullJw) {
+  } else if (exactTokenHits > 0 && (!isSingleTokenComparison || tokenScore > bestFullJw)) {
     reason = 'Token Match';
   } else {
     reason = 'Strong Fuzzy Match';
@@ -369,6 +475,7 @@ function evaluateCountry(
 export class SanctionsIndex {
   private prepared: PreparedRecord[] = [];
   private postings = new Map<string, number[]>();
+  private docFreq = new Map<string, number>();
 
   constructor(records: SanctionRecord[]) {
     this.build(records);
@@ -377,6 +484,7 @@ export class SanctionsIndex {
   private build(records: SanctionRecord[]) {
     this.prepared = new Array(records.length);
     const postingsMap = new Map<string, number[]>();
+    const docFreqMap = new Map<string, number>();
 
     for (let idx = 0; idx < records.length; idx++) {
       const record = records[idx];
@@ -402,10 +510,16 @@ export class SanctionsIndex {
       };
 
       const recordKeys = new Set<string>();
+      const recordTokens = new Set<string>();
       for (const n of names) {
+        for (const t of n.coreTokens) recordTokens.add(t);
         for (const key of getIndexKeys(n.coreTokens, n.phonetics)) {
           recordKeys.add(key);
         }
+      }
+
+      for (const t of recordTokens) {
+        docFreqMap.set(t, (docFreqMap.get(t) ?? 0) + 1);
       }
 
       for (const key of recordKeys) {
@@ -419,6 +533,7 @@ export class SanctionsIndex {
     }
 
     this.postings = postingsMap;
+    this.docFreq = docFreqMap;
   }
 
   get size(): number {
@@ -480,7 +595,12 @@ export class SanctionsIndex {
       for (const qf of queryForms) {
         for (let n = 0; n < item.names.length; n++) {
           const candidateName = item.names[n];
-          const result = scoreNameMatch(qf.prepared, candidateName);
+          const result = scoreNameMatch(
+            qf.prepared,
+            candidateName,
+            this.docFreq,
+            this.prepared.length
+          );
           if (
             result.score > bestScore ||
             (result.score === bestScore && bestIsAlias && !candidateName.isAlias)

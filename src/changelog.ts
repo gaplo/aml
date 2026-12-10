@@ -11,6 +11,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.6',
+    label: 'Preview',
+    date: '2026-12-10',
+    changes: [
+      'Added CR Filing (PDF) upload tab for Hong Kong CR NAR1/NNC1/ND2A filings with 100% local browser PDF + OCR extraction.',
+      'Auto-extracts Company, Directors, and Company Secretary, screens all subjects, and generates individual or batch Word (.docx) Audit Working Papers.',
+      'Tuned AML matcher to down-weight generic corporate boilerplate and cut false positives on multi-token names.',
+    ],
+  },
+  {
     version: '0.0.5',
     label: 'Preview',
     date: '2026-12-09',

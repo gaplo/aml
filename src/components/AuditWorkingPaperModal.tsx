@@ -20,6 +20,10 @@ interface AuditWorkingPaperModalProps {
   hits: SearchHit[];
   dataset: SanctionsDataset;
   sourceLabels: Record<SanctionsSource, string>;
+  initialWpRef?: string;
+  initialEngagement?: string;
+  initialAuditPeriod?: string;
+  initialRole?: string;
   onClose: () => void;
 }
 
@@ -113,20 +117,26 @@ export default function AuditWorkingPaperModal({
   hits,
   dataset,
   sourceLabels,
+  initialWpRef,
+  initialEngagement,
+  initialAuditPeriod,
+  initialRole,
   onClose,
 }: AuditWorkingPaperModalProps) {
   const dateStr = formatIsoDateOnly(screenedAt);
   const timestampStr = formatUtcTimestamp(screenedAt);
   const defaultCsvRef = buildCsvFilename(clientName, dateStr);
 
-  const [wpRef, setWpRef] = useState('WP-AML-01');
-  const [engagementName, setEngagementName] = useState(clientName);
-  const [auditPeriod, setAuditPeriod] = useState(dateStr);
+  const [wpRef, setWpRef] = useState(initialWpRef || 'WP-AML-01');
+  const [engagementName, setEngagementName] = useState(initialEngagement || clientName);
+  const [auditPeriod, setAuditPeriod] = useState(
+    initialAuditPeriod && isValidIsoDate(initialAuditPeriod) ? initialAuditPeriod : dateStr
+  );
   const [auditPeriodError, setAuditPeriodError] = useState<string | null>(null);
   const [preparerName, setPreparerName] = useState(() => readSessionPreparer());
   const [preparerError, setPreparerError] = useState<string | null>(null);
   const [reviewerName, setReviewerName] = useState('');
-  const [roleRelation, setRoleRelation] = useState('');
+  const [roleRelation, setRoleRelation] = useState(initialRole || '');
 
   // Read-only subject screening criteria locked to the executed search
   const lockedAliases = aliases.trim();

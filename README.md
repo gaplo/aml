@@ -12,7 +12,7 @@ A lightweight, privacy-first **TypeScript + React** sanctions screening tool des
   - Diacritic & punctuation normalization (`Müller` → `Muller`)
   - Corporate suffix stripping (`LLC`, `Ltd`, `PJSC`, `GmbH`, etc.)
   - Alias (AKA) screening with corroborating **Year of Birth** & **Country** indicators
-- **Single & Batch Screening:** Screen individual names or paste a multi-line client list.
+- **Single, Batch & CR Filing (PDF) Screening:** Screen individual names, paste a multi-line batch list, or upload a Hong Kong Companies Registry PDF (**NAR1 / NNC1 / ND2A**) to extract and screen the company, directors, and company secretary locally in your browser (with automatic client-side OCR for scanned PDFs).
 - **Audit-Friendly Export:** Export results as **CSV** or generate a formatted 2-page **Audit Working Paper** (`AML, Sanctions & Adverse Media Screening`) with preparer sign-off, hit disposition tracking, **Word (`.docx`) download**, and **PDF printing**.
 
 ## Local Development
@@ -39,7 +39,7 @@ npm run update-data
    - Re-run automatically every day at **06:00 UTC** to keep lists fresh (or anytime via **Actions → Run workflow**).
 
 ## Version & Changelog
-Current version: **v0.0.5 (Preview)** — see [CHANGELOG.md](CHANGELOG.md) for release history.
+Current version: **v0.0.6 (Preview)** — see [CHANGELOG.md](CHANGELOG.md) for release history.
 
 ## Disclaimer
 This tool is provided **"as is"** for informational and initial AML/KYC screening assistance only. The authors and operators make no warranties and are **not responsible or liable for the accuracy, completeness, or timeliness** of the sanctions data or screening results (including false negatives or false positives). Users are solely responsible for independently verifying all results against official government sanctions publications (OFAC, UN, UK FCDO) and consulting qualified compliance professionals before taking any action.

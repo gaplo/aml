@@ -1,7 +1,7 @@
 {
   "name": "aml-sanctions-screener",
   "private": true,
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "Client-side AML sanctions screening tool hosted on GitHub Pages with daily automated updates via GitHub Actions.",
   "type": "module",
   "scripts": {
@@ -13,8 +13,10 @@
   },
   "dependencies": {
     "docx": "^9.16.2",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",

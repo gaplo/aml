@@ -3,5 +3,6 @@ dist/
 .DS_Store
 *.log
 *.tsbuildinfo
+*.traineddata
 # Live generated sanctions data (~11 MB) is fetched fresh by `npm run update-data` and GitHub Actions
 public/data/sanctions.json

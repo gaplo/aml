@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { APP_VERSION, CHANGELOG } from './changelog';
 import AuditWorkingPaperModal from './components/AuditWorkingPaperModal';
+import CrFilingPanel from './components/CrFilingPanel';
 import { exportBatchCsv, exportSingleSearchCsv } from './lib/exportReport';
 import { SanctionsIndex } from './lib/matcher';
 import type {
@@ -49,7 +50,7 @@ function cardRiskClass(score: number): string {
 export default function App() {
   const [dataset, setDataset] = useState<SanctionsDataset | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [mode, setMode] = useState<'single' | 'batch'>('single');
+  const [mode, setMode] = useState<'single' | 'batch' | 'cr'>('single');
 
   // Search controls
   const [nameInput, setNameInput] = useState('');
@@ -335,9 +336,25 @@ export default function App() {
         >
           Batch Screening
         </button>
+        <button
+          type="button"
+          className={`tab-btn ${mode === 'cr' ? 'active' : ''}`}
+          onClick={() => setMode('cr')}
+        >
+          CR Filing (PDF)
+        </button>
       </div>
 
-      {mode === 'single' ? (
+      {mode === 'cr' ? (
+        <CrFilingPanel
+          index={index}
+          dataset={dataset}
+          selectedSources={selectedSources}
+          sourceLabels={SOURCE_LABELS}
+          threshold={threshold}
+          onThresholdChange={setThreshold}
+        />
+      ) : mode === 'single' ? (
         <section className="card no-print">
           <form onSubmit={handleSingleSubmit}>
             <div className="search-row">

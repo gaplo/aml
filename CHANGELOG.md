@@ -4,6 +4,15 @@ All notable changes to the **AML Sanctions Screener** will be documented in this
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.6] - 2026-12-10 (Preview)
+
+### Added
+- Added **`CR Filing (PDF)`** upload tab supporting Hong Kong Companies Registry PDF filings (**NAR1**, **NNC1 / NNC1G**, **ND2A**) 100% client-side in the browser using `pdfjs-dist` + automatic local `tesseract.js` OCR for scanned ICRIS PDFs.
+- Automatically extracts Company Name, BRN, Return Made-Up Date (Audit Period), Company Secretary, and Directors into an editable review table, screens all subjects in one click, and opens pre-filled **`WP-AML-01..N`** Audit Working Papers or batch-downloads all Word (`.docx`) workpapers.
+
+### Improved
+- Tuned the AML matching engine ([`src/lib/matcher.ts`](src/lib/matcher.ts)) with generic corporate boilerplate & frequency down-weighting (`Charitable`, `Foundation`, `Advisors`, `Holdings`, etc.), balanced token coverage, and stricter multi-token scoring to significantly reduce false positives while preserving recall.
+
 ## [0.0.5] - 2026-12-09 (Preview)
 
 ### Added

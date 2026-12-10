@@ -259,4 +259,40 @@ describe('SanctionsIndex search', () => {
     });
     expect(allHits).toHaveLength(135);
   });
+
+  it('down-weights generic corporate boilerplate words to prevent false positives', () => {
+    const corpRecords: SanctionRecord[] = [
+      {
+        id: 'OFAC-C1',
+        source: 'OFAC',
+        type: 'entity',
+        name: 'ISRAA CHARITABLE FOUNDATION NETHERLANDS',
+        countries: ['Netherlands'],
+      },
+      {
+        id: 'OFAC-C2',
+        source: 'OFAC',
+        type: 'entity',
+        name: 'SAI ADVISORS INC.',
+        countries: ['United States'],
+      },
+    ];
+    const corpIndex = new SanctionsIndex(corpRecords);
+
+    const seaHits = corpIndex.search({
+      name: 'SEA Charitable Foundation Limited',
+      threshold: 75,
+      entityType: 'entity',
+      sources: ['OFAC'],
+    });
+    expect(seaHits).toHaveLength(0);
+
+    const charisHits = corpIndex.search({
+      name: 'CHARIS ADVISORS LIMITED',
+      threshold: 75,
+      entityType: 'entity',
+      sources: ['OFAC'],
+    });
+    expect(charisHits).toHaveLength(0);
+  });
 });
