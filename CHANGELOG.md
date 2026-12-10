@@ -4,6 +4,19 @@ All notable changes to the **AML Sanctions Screener** will be documented in this
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.5] - 2026-12-09 (Preview)
+
+### Added
+- Added **`Save Word (.docx)`** export to the Audit Working Paper modal (lazy-loaded OpenXML `.docx` generator preserving the exact 2-page layout, deep navy Alert Disposition Log header, tables, checkboxes, and page footers).
+
+### Improved
+- Removed the silent 100-result cap so full match counts and CSV exports are never truncated; added result **pagination** (`25` / `50` / `100` per page) and a top-50 printable default (with **Show All** toggle) for large hit sets in **WP-AML-01**.
+- Aligned all subject screening parameters between the Search UI, CSV export, and **WP-AML-01**: added optional **Aliases / Former Names** (screened alongside primary name), **ID / Registration No.** (corroborated against record IDs/remarks with an `ID Match` badge), and upgraded **DOB / Incorporation Date** to accept full `YYYY-MM-DD` or `YYYY`.
+- Reorganized Search UI and Audit Working Paper fields into aligned, balanced responsive rows.
+- Enhanced **Audit Working Paper** auto-fills: Screening Database now includes total record count, Fuzzy Match Threshold includes the Entity Type filter, Source Export Reference auto-links to the matching CSV filename, and UK list checkbox clarifies `(UK FCDO only — EU not included)`.
+- Kept executed subject search criteria (Name, Aliases, ID/Reg No., DOB, Nationality, Threshold, Lists) **read-only** in **WP-AML-01** to preserve audit evidence integrity, while providing editable engagement/review fields (**Prepared By**, **Client / Engagement**, **Audit Period / As-Of Date** with native date picker & `YYYY-MM-DD` validation, **WP Ref**, **Reviewed By**, **Role / Relationship**) and clickable supplementary **Lists & Risk Categories** checkboxes (`PEP`, `Adverse Media`, `Local Regulatory`, `Law Enforcement`, `Other`).
+- Added a **`Mark All False Positive`** quick action, automatic **`Date Escalated`** fill when marking a hit `True Match`, session-remembered **Prepared By (Your Name)**, and clean `Not Provided` / `Pending` / `N/A` print output with no raw `[...]` template brackets.
+
 ## [0.0.4] - 2026-12-09 (Preview)
 
 ### Added

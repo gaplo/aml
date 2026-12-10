@@ -12,6 +12,7 @@ import type {
 } from './types';
 
 const ALL_SOURCES: SanctionsSource[] = ['OFAC', 'OFAC-NON-SDN', 'UN', 'UK'];
+const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
 
 const SOURCE_LABELS: Record<SanctionsSource, string> = {
   OFAC: 'OFAC SDN',
@@ -53,6 +54,8 @@ export default function App() {
   // Search controls
   const [nameInput, setNameInput] = useState('');
   const [submittedName, setSubmittedName] = useState('');
+  const [aliasesInput, setAliasesInput] = useState('');
+  const [idNumber, setIdNumber] = useState('');
   const [threshold, setThreshold] = useState(75);
   const [entityType, setEntityType] = useState<EntityType | 'all'>('all');
   const [selectedSources, setSelectedSources] = useState<SanctionsSource[]>(ALL_SOURCES);
@@ -110,6 +113,8 @@ export default function App() {
   }, [dataset]);
 
   const [singleHits, setSingleHits] = useState<SearchHit[] | null>(null);
+  const [pageSize, setPageSize] = useState<number>(25);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   function toggleSource(src: SanctionsSource) {
     setSelectedSources((prev) => {
@@ -120,10 +125,18 @@ export default function App() {
     });
   }
 
+  function parseAliases(raw: string): string[] {
+    return raw
+      .split(/[,;\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
   function runSingleSearch(overrideName?: string) {
     if (!index) return;
     const queryText = (overrideName ?? nameInput).trim();
-    if (!queryText) {
+    const parsedAliases = overrideName !== undefined ? [] : parseAliases(aliasesInput);
+    if (!queryText && parsedAliases.length === 0) {
       setSingleHits(null);
       setSubmittedName('');
       return;
@@ -132,16 +145,18 @@ export default function App() {
     const t0 = performance.now();
     const hits = index.search({
       name: queryText,
+      aliases: parsedAliases,
+      idNumber: idNumber.trim() || undefined,
       threshold,
       entityType,
       sources: selectedSources,
       yearOfBirth,
       country,
-      maxResults: 100,
     });
     setSearchDurationMs(Math.max(1, Math.round(performance.now() - t0)));
-    setSubmittedName(queryText);
+    setSubmittedName(queryText || parsedAliases[0]);
     setSingleHits(hits);
+    setCurrentPage(1);
     setScreenedAt(new Date().toISOString());
   }
 
@@ -153,9 +168,12 @@ export default function App() {
   function handleSingleReset() {
     setNameInput('');
     setSubmittedName('');
+    setAliasesInput('');
+    setIdNumber('');
     setYearOfBirth('');
     setCountry('');
     setSingleHits(null);
+    setCurrentPage(1);
     setScreenedAt(null);
     setSearchDurationMs(null);
   }
@@ -188,7 +206,6 @@ export default function App() {
         sources: selectedSources,
         yearOfBirth: yob,
         country: ctry,
-        maxResults: 25,
       });
 
       return {
@@ -212,8 +229,14 @@ export default function App() {
     setCountry(row.country || '');
     setSubmittedName(row.inputName);
     setSingleHits(row.hits);
+    setCurrentPage(1);
     setScreenedAt(new Date().toISOString());
   }
+
+  const totalPages = singleHits ? Math.max(1, Math.ceil(singleHits.length / pageSize)) : 1;
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStartIdx = (safePage - 1) * pageSize;
+  const pagedSingleHits = singleHits ? singleHits.slice(pageStartIdx, pageStartIdx + pageSize) : [];
 
   return (
     <div className={`app-shell ${showWorkingPaper ? 'printing-working-paper' : ''}`}>
@@ -287,7 +310,9 @@ export default function App() {
           <br />
           Client Screened: <strong>{submittedName}</strong> | Threshold: {threshold}% | Lists:{' '}
           {selectedSources.map((s) => SOURCE_LABELS[s]).join(', ')}
-          {yearOfBirth ? ` | YOB: ${yearOfBirth}` : ''}
+          {aliasesInput.trim() ? ` | Aliases: ${aliasesInput.trim()}` : ''}
+          {idNumber.trim() ? ` | ID/Reg: ${idNumber.trim()}` : ''}
+          {yearOfBirth ? ` | DOB: ${yearOfBirth}` : ''}
           {country ? ` | Country: ${country}` : ''}
           <br />
           Screened At (UTC): {screenedAt} | Dataset Mode: {dataset.mode.toUpperCase()} (Updated:{' '}
@@ -333,81 +358,119 @@ export default function App() {
                 className="btn btn-secondary"
                 onClick={handleSingleReset}
                 disabled={
-                  !nameInput && !submittedName && !yearOfBirth && !country && singleHits === null
+                  !nameInput &&
+                  !submittedName &&
+                  !aliasesInput &&
+                  !idNumber &&
+                  !yearOfBirth &&
+                  !country &&
+                  singleHits === null
                 }
               >
                 Reset
               </button>
             </div>
 
-            <div className="filters-grid">
-              <div className="field">
-                <label htmlFor="threshold">
-                  Match Threshold: <strong>{threshold}%</strong>
-                </label>
-                <input
-                  id="threshold"
-                  type="range"
-                  min={55}
-                  max={100}
-                  step={1}
-                  value={threshold}
-                  onChange={(e) => setThreshold(Number(e.target.value))}
-                />
-              </div>
+            <div className="filters-section">
+              <div className="filters-row filters-row-controls">
+                <div className="field">
+                  <label>Sanctions Lists</label>
+                  <div className="source-toggles">
+                    {ALL_SOURCES.map((src) => (
+                      <button
+                        type="button"
+                        key={src}
+                        className={`toggle-pill ${selectedSources.includes(src) ? 'active' : ''}`}
+                        onClick={() => toggleSource(src)}
+                      >
+                        {SOURCE_LABELS[src]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-              <div className="field">
-                <label>Sanctions Lists</label>
-                <div className="source-toggles">
-                  {ALL_SOURCES.map((src) => (
-                    <button
-                      type="button"
-                      key={src}
-                      className={`toggle-pill ${selectedSources.includes(src) ? 'active' : ''}`}
-                      onClick={() => toggleSource(src)}
-                    >
-                      {SOURCE_LABELS[src]}
-                    </button>
-                  ))}
+                <div className="field">
+                  <label htmlFor="threshold">
+                    Match Threshold: <strong>{threshold}%</strong>
+                  </label>
+                  <div className="range-wrap">
+                    <input
+                      id="threshold"
+                      type="range"
+                      min={55}
+                      max={100}
+                      step={1}
+                      value={threshold}
+                      onChange={(e) => setThreshold(Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="entityType">Entity Type</label>
+                  <select
+                    id="entityType"
+                    value={entityType}
+                    onChange={(e) => setEntityType(e.target.value as EntityType | 'all')}
+                  >
+                    <option value="all">All Types</option>
+                    <option value="individual">Individual</option>
+                    <option value="entity">Entity / Organization</option>
+                    <option value="vessel">Vessel</option>
+                    <option value="aircraft">Aircraft</option>
+                  </select>
                 </div>
               </div>
 
-              <div className="field">
-                <label htmlFor="entityType">Entity Type</label>
-                <select
-                  id="entityType"
-                  value={entityType}
-                  onChange={(e) => setEntityType(e.target.value as EntityType | 'all')}
-                >
-                  <option value="all">All Types</option>
-                  <option value="individual">Individual</option>
-                  <option value="entity">Entity / Organization</option>
-                  <option value="vessel">Vessel</option>
-                  <option value="aircraft">Aircraft</option>
-                </select>
+              <div className="filters-divider">
+                <span>Optional Subject Details (corroborates hits &amp; auto-fills WP-AML-01)</span>
               </div>
 
-              <div className="field">
-                <label htmlFor="yob">Year of Birth (Optional)</label>
-                <input
-                  id="yob"
-                  type="text"
-                  placeholder="e.g. 1965"
-                  maxLength={4}
-                  value={yearOfBirth}
-                  onChange={(e) => setYearOfBirth(e.target.value.replace(/[^0-9]/g, ''))}
-                />
-              </div>
+              <div className="filters-row filters-row-subject">
+                <div className="field">
+                  <label htmlFor="aliases">Aliases / Former Names</label>
+                  <input
+                    id="aliases"
+                    type="text"
+                    placeholder="AKA, former name…"
+                    value={aliasesInput}
+                    onChange={(e) => setAliasesInput(e.target.value)}
+                  />
+                </div>
 
-              <div className="field">
-                <label htmlFor="country">Country / Nationality (Optional)</label>
-                <input
-                  id="country"
-                  type="text"
-                  placeholder="e.g. Venezuela"
-                  value={country}
-                  onChange={(e) => setCountry(e.target.value)}
-                />
+                <div className="field">
+                  <label htmlFor="idNumber">ID / Registration No.</label>
+                  <input
+                    id="idNumber"
+                    type="text"
+                    placeholder="Passport, ID, Reg. No."
+                    value={idNumber}
+                    onChange={(e) => setIdNumber(e.target.value)}
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="yob">DOB / Incorporation Date</label>
+                  <input
+                    id="yob"
+                    type="text"
+                    placeholder="YYYY or YYYY-MM-DD"
+                    maxLength={10}
+                    value={yearOfBirth}
+                    onChange={(e) => setYearOfBirth(e.target.value.replace(/[^0-9-]/g, ''))}
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="country">Nationality / Jurisdiction</label>
+                  <input
+                    id="country"
+                    type="text"
+                    placeholder="e.g. Venezuela"
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                  />
+                </div>
               </div>
             </div>
 
@@ -537,6 +600,8 @@ export default function App() {
                   exportSingleSearchCsv(
                     {
                       name: submittedName,
+                      aliases: parseAliases(aliasesInput),
+                      idNumber: idNumber.trim() || undefined,
                       threshold,
                       entityType,
                       sources: selectedSources,
@@ -564,8 +629,68 @@ export default function App() {
               </p>
             </div>
           ) : (
-            <div className="hit-list">
-              {singleHits.map((hit) => (
+            <>
+              {singleHits.length > 100 && (
+                <div className="status-bar sample no-print">
+                  <div>
+                    <strong>Large result set ({singleHits.length.toLocaleString()} matches):</strong>{' '}
+                    Consider raising Match Threshold to 80–85% or adding DOB / Nationality to narrow
+                    results.
+                  </div>
+                </div>
+              )}
+
+              <div className="pagination-bar no-print">
+                <div className="pagination-info">
+                  Showing <strong>{pageStartIdx + 1}</strong>–
+                  <strong>{Math.min(pageStartIdx + pageSize, singleHits.length)}</strong> of{' '}
+                  <strong>{singleHits.length.toLocaleString()}</strong>
+                </div>
+
+                <div className="pagination-controls">
+                  <label htmlFor="page-size" className="pagination-label">
+                    Per page:
+                  </label>
+                  <select
+                    id="page-size"
+                    className="pagination-select"
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value));
+                      setCurrentPage(1);
+                    }}
+                  >
+                    {PAGE_SIZE_OPTIONS.map((size) => (
+                      <option key={size} value={size}>
+                        {size}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  >
+                    Previous
+                  </button>
+                  <span className="pagination-page">
+                    Page {safePage} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+
+              <div className="hit-list">
+                {pagedSingleHits.map((hit) => (
                 <article
                   key={`${hit.record.source}-${hit.record.id}`}
                   className={`hit-card ${cardRiskClass(hit.score)}`}
@@ -575,7 +700,12 @@ export default function App() {
                       <h3 className="hit-name">{hit.record.name}</h3>
                       {hit.isAlias && (
                         <div className="hit-alias-note">
-                          Matched via alias: <strong>{hit.matchedName}</strong>
+                          Matched via profile alias: <strong>{hit.matchedName}</strong>
+                        </div>
+                      )}
+                      {hit.matchedQuery && (
+                        <div className="hit-alias-note">
+                          Matched client alias: <strong>{hit.matchedQuery}</strong>
                         </div>
                       )}
                     </div>
@@ -588,6 +718,9 @@ export default function App() {
                         {hit.record.type}
                       </span>
                       <span className="badge">{hit.record.id}</span>
+                      {hit.idStatus === 'matched' && (
+                        <span className="badge badge-ok">ID Match</span>
+                      )}
                       {hit.dobStatus === 'matched' && (
                         <span className="badge badge-ok">DOB Match</span>
                       )}
@@ -636,7 +769,35 @@ export default function App() {
                   {hit.record.remarks && <p className="hit-remarks">{hit.record.remarks}</p>}
                 </article>
               ))}
-            </div>
+              </div>
+
+              {totalPages > 1 && (
+                <div className="pagination-bar pagination-bar-bottom no-print">
+                  <div className="pagination-info">
+                    Page {safePage} of {totalPages} ({singleHits.length.toLocaleString()} total
+                    matches)
+                  </div>
+                  <div className="pagination-controls">
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={safePage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
@@ -753,7 +914,10 @@ export default function App() {
       {showWorkingPaper && dataset && singleHits !== null && submittedName && screenedAt && (
         <AuditWorkingPaperModal
           clientName={submittedName}
+          aliases={aliasesInput}
+          idNumber={idNumber}
           threshold={threshold}
+          entityType={entityType}
           selectedSources={selectedSources}
           yearOfBirth={yearOfBirth}
           country={country}

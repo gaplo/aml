@@ -170,6 +170,7 @@ interface PreparedRecord {
   names: PreparedName[];
   years: Set<string>;
   countriesNorm: string[];
+  idHaystackNorm: string;
 }
 
 function prepareName(raw: string, isAlias: boolean): PreparedName {
@@ -325,11 +326,25 @@ function scoreNameMatch(
   return { score, reason };
 }
 
-function evaluateDob(queryYear: string | undefined, recordYears: Set<string>): SecondaryMatchStatus {
-  const cleaned = (queryYear || '').trim();
-  if (!cleaned || !/^\d{4}$/.test(cleaned)) return 'unverified';
+function normalizeIdToken(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function evaluateDob(queryDob: string | undefined, recordYears: Set<string>): SecondaryMatchStatus {
+  const cleaned = (queryDob || '').trim();
+  const yearMatch = cleaned.match(/\b(18|19|20)\d{2}\b/);
+  if (!yearMatch) return 'unverified';
   if (recordYears.size === 0) return 'unverified';
-  return recordYears.has(cleaned) ? 'matched' : 'conflict';
+  return recordYears.has(yearMatch[0]) ? 'matched' : 'conflict';
+}
+
+function evaluateIdNumber(
+  queryId: string | undefined,
+  idHaystackNorm: string
+): SecondaryMatchStatus {
+  const cleaned = normalizeIdToken(queryId || '');
+  if (cleaned.length < 4 || !idHaystackNorm) return 'unverified';
+  return idHaystackNorm.includes(cleaned) ? 'matched' : 'unverified';
 }
 
 function evaluateCountry(
@@ -376,11 +391,14 @@ export class SanctionsIndex {
         .map((c) => normalizeName(c))
         .filter(Boolean);
 
+      const idHaystackNorm = normalizeIdToken(`${record.id} ${record.remarks || ''}`);
+
       this.prepared[idx] = {
         record,
         names,
         years: extractYears(record.dobs),
         countriesNorm,
+        idHaystackNorm,
       };
 
       const recordKeys = new Set<string>();
@@ -408,23 +426,38 @@ export class SanctionsIndex {
   }
 
   search(query: SearchQuery): SearchHit[] {
-    const trimmed = query.name.trim();
-    if (!trimmed) return [];
+    const queryForms: { raw: string; isClientAlias: boolean; prepared: PreparedName }[] = [];
 
-    const preparedQuery = prepareName(trimmed, false);
-    if (!preparedQuery.norm) return [];
+    const primaryTrimmed = query.name.trim();
+    if (primaryTrimmed) {
+      const p = prepareName(primaryTrimmed, false);
+      if (p.norm) queryForms.push({ raw: primaryTrimmed, isClientAlias: false, prepared: p });
+    }
+
+    if (query.aliases) {
+      for (const alias of query.aliases) {
+        const t = alias.trim();
+        if (!t) continue;
+        const p = prepareName(t, false);
+        if (p.norm) queryForms.push({ raw: t, isClientAlias: true, prepared: p });
+      }
+    }
+
+    if (queryForms.length === 0) return [];
 
     const allowedSources = new Set(query.sources);
-    const maxResults = query.maxResults ?? 100;
+    const maxResults = query.maxResults;
 
-    // Candidate retrieval via inverted index
+    // Candidate retrieval via inverted index across primary name + client aliases
     const candidateIndices = new Set<number>();
-    const queryKeys = getIndexKeys(preparedQuery.coreTokens, preparedQuery.phonetics);
-    for (const key of queryKeys) {
-      const list = this.postings.get(key);
-      if (list) {
-        for (let i = 0; i < list.length; i++) {
-          candidateIndices.add(list[i]);
+    for (const qf of queryForms) {
+      const queryKeys = getIndexKeys(qf.prepared.coreTokens, qf.prepared.phonetics);
+      for (const key of queryKeys) {
+        const list = this.postings.get(key);
+        if (list) {
+          for (let i = 0; i < list.length; i++) {
+            candidateIndices.add(list[i]);
+          }
         }
       }
     }
@@ -442,19 +475,23 @@ export class SanctionsIndex {
       let bestName = rec.name;
       let bestIsAlias = false;
       let bestReason: MatchReason = 'Strong Fuzzy Match';
+      let bestMatchedQuery: string | undefined;
 
-      for (let n = 0; n < item.names.length; n++) {
-        const candidateName = item.names[n];
-        const result = scoreNameMatch(preparedQuery, candidateName);
-        if (
-          result.score > bestScore ||
-          (result.score === bestScore && bestIsAlias && !candidateName.isAlias)
-        ) {
-          bestScore = result.score;
-          bestName = candidateName.raw;
-          bestIsAlias = candidateName.isAlias;
-          bestReason = result.reason;
-          if (bestScore === 100 && !bestIsAlias) break;
+      for (const qf of queryForms) {
+        for (let n = 0; n < item.names.length; n++) {
+          const candidateName = item.names[n];
+          const result = scoreNameMatch(qf.prepared, candidateName);
+          if (
+            result.score > bestScore ||
+            (result.score === bestScore && bestIsAlias && !candidateName.isAlias)
+          ) {
+            bestScore = result.score;
+            bestName = candidateName.raw;
+            bestIsAlias = candidateName.isAlias;
+            bestReason = result.reason;
+            bestMatchedQuery = qf.isClientAlias ? qf.raw : undefined;
+            if (bestScore === 100 && !bestIsAlias && !qf.isClientAlias) break;
+          }
         }
       }
 
@@ -463,23 +500,31 @@ export class SanctionsIndex {
           record: rec,
           score: bestScore,
           matchedName: bestName,
+          matchedQuery: bestMatchedQuery,
           isAlias: bestIsAlias,
           reason: bestReason,
           dobStatus: evaluateDob(query.yearOfBirth, item.years),
           countryStatus: evaluateCountry(query.country, item.countriesNorm),
+          idStatus: evaluateIdNumber(query.idNumber, item.idHaystackNorm),
         });
       }
     }
 
     hits.sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
-      // Prefer records whose DOB/country corroborate the query
-      const aBoost = (a.dobStatus === 'matched' ? 2 : 0) + (a.countryStatus === 'matched' ? 1 : 0);
-      const bBoost = (b.dobStatus === 'matched' ? 2 : 0) + (b.countryStatus === 'matched' ? 1 : 0);
+      // Prefer records whose ID/DOB/country corroborate the query
+      const aBoost =
+        (a.idStatus === 'matched' ? 4 : 0) +
+        (a.dobStatus === 'matched' ? 2 : 0) +
+        (a.countryStatus === 'matched' ? 1 : 0);
+      const bBoost =
+        (b.idStatus === 'matched' ? 4 : 0) +
+        (b.dobStatus === 'matched' ? 2 : 0) +
+        (b.countryStatus === 'matched' ? 1 : 0);
       if (bBoost !== aBoost) return bBoost - aBoost;
       return a.record.name.localeCompare(b.record.name);
     });
 
-    return hits.slice(0, maxResults);
+    return maxResults !== undefined ? hits.slice(0, maxResults) : hits;
   }
 }

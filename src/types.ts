@@ -45,10 +45,12 @@ export type SecondaryMatchStatus = 'matched' | 'conflict' | 'unverified';
 
 export interface SearchQuery {
   name: string;
+  aliases?: string[];
+  idNumber?: string;
   threshold: number; // 0 to 100
   entityType: EntityType | 'all';
   sources: SanctionsSource[];
-  yearOfBirth?: string;
+  yearOfBirth?: string; // accepts YYYY or full YYYY-MM-DD
   country?: string;
   maxResults?: number;
 }
@@ -57,10 +59,12 @@ export interface SearchHit {
   record: SanctionRecord;
   score: number; // 0 to 100
   matchedName: string;
+  matchedQuery?: string; // populated when a client alias triggered the hit
   isAlias: boolean;
   reason: MatchReason;
   dobStatus: SecondaryMatchStatus;
   countryStatus: SecondaryMatchStatus;
+  idStatus: SecondaryMatchStatus;
 }
 
 export interface BatchRowResult {

@@ -28,6 +28,10 @@ export function exportSingleSearchCsv(
   const headers = [
     'Screened At (UTC)',
     'Query Name',
+    'Query Aliases',
+    'Query ID / Reg. No.',
+    'Query DOB',
+    'Query Country',
     'Threshold (%)',
     'Dataset Mode',
     'Dataset Updated At',
@@ -42,17 +46,23 @@ export function exportSingleSearchCsv(
     'Programs',
     'Countries',
     'DOBs',
+    'ID Check',
     'DOB Check',
     'Country Check',
     'Remarks',
   ];
 
+  const queryAliasesStr = (query.aliases || []).join('; ');
   const rows: string[][] =
     hits.length === 0
       ? [
           [
             timestamp,
             query.name,
+            queryAliasesStr,
+            query.idNumber || '',
+            query.yearOfBirth || '',
+            query.country || '',
             String(query.threshold),
             dataset.mode,
             dataset.generatedAt,
@@ -70,11 +80,16 @@ export function exportSingleSearchCsv(
             '',
             '',
             '',
+            '',
           ],
         ]
       : hits.map((h) => [
           timestamp,
           query.name,
+          queryAliasesStr,
+          query.idNumber || '',
+          query.yearOfBirth || '',
+          query.country || '',
           String(query.threshold),
           dataset.mode,
           dataset.generatedAt,
@@ -89,6 +104,7 @@ export function exportSingleSearchCsv(
           (h.record.programs || []).join('; '),
           (h.record.countries || []).join('; '),
           (h.record.dobs || []).join('; '),
+          h.idStatus,
           h.dobStatus,
           h.countryStatus,
           h.record.remarks || '',

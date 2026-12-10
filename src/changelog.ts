@@ -11,6 +11,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.5',
+    label: 'Preview',
+    date: '2026-12-09',
+    changes: [
+      'Added Save Word (.docx) export for the 2-page Audit Working Paper report.',
+      'Removed the silent 100-result cap and added pagination (25 / 50 / 100 per page) plus a top-50 default (with Show All toggle) in WP-AML-01.',
+      'Aligned Search UI with WP-AML-01: added Aliases / Former Names (screened with primary name), ID / Registration No. (with ID Match corroboration), and full YYYY-MM-DD DOB / Incorporation Date.',
+      'Fixed Search UI and Audit Working Paper form layouts for clean multi-column alignment.',
+      'Auto-filled record count in Screening Database, Entity Type in Threshold, and matching CSV filename in Source Export Reference.',
+      'Locked executed subject search criteria as read-only in WP-AML-01 for audit integrity, while keeping engagement/review metadata and supplementary risk checkboxes editable.',
+      'Added Mark All False Positive button, auto Date Escalated on True Match, session-remembered Preparer Name, and clean print fallbacks (no raw brackets).',
+    ],
+  },
+  {
     version: '0.0.4',
     label: 'Preview',
     date: '2026-12-09',

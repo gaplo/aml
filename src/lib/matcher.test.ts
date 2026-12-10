@@ -12,6 +12,7 @@ const SAMPLE_RECORDS: SanctionRecord[] = [
     programs: ['VENEZUELA'],
     countries: ['Venezuela'],
     dobs: ['1962-11-23'],
+    remarks: 'Passport VE-99887766; National ID 12345678.',
   },
   {
     id: 'OFAC-NON-SDN-9640',
@@ -140,28 +141,45 @@ describe('SanctionsIndex search', () => {
     expect(hits[0].score).toBe(100);
   });
 
-  it('evaluates Year of Birth and Country corroboration/conflicts', () => {
+  it('evaluates full YYYY-MM-DD DOB, Country, and ID/Registration No. corroboration', () => {
     const matched = index.search({
       name: 'Nicolas Maduro',
+      idNumber: 'VE-99887766',
       threshold: 75,
       entityType: 'all',
       sources: [...allSources],
-      yearOfBirth: '1962',
+      yearOfBirth: '1962-11-23',
       country: 'Venezuela',
     });
     expect(matched[0].dobStatus).toBe('matched');
     expect(matched[0].countryStatus).toBe('matched');
+    expect(matched[0].idStatus).toBe('matched');
 
     const conflict = index.search({
       name: 'Nicolas Maduro',
+      idNumber: 'ZZ-000000',
       threshold: 75,
       entityType: 'all',
       sources: [...allSources],
-      yearOfBirth: '1990',
+      yearOfBirth: '1990-01-01',
       country: 'Canada',
     });
     expect(conflict[0].dobStatus).toBe('conflict');
     expect(conflict[0].countryStatus).toBe('conflict');
+    expect(conflict[0].idStatus).toBe('unverified');
+  });
+
+  it('screens client Aliases / Former Names alongside the primary client name', () => {
+    const hits = index.search({
+      name: 'John Completely Unrelated',
+      aliases: ['Nicolas Maduro', 'Other Alias'],
+      threshold: 85,
+      entityType: 'all',
+      sources: [...allSources],
+    });
+    expect(hits).toHaveLength(1);
+    expect(hits[0].record.id).toBe('OFAC-1');
+    expect(hits[0].matchedQuery).toBe('Nicolas Maduro');
   });
 
   it('respects source and entityType filters', () => {
@@ -223,5 +241,22 @@ describe('SanctionsIndex search', () => {
     expect(hits.length).toBeGreaterThanOrEqual(1);
     expect(hits[0].record.id).toBe('UN-1');
     expect(elapsed).toBeLessThan(2000);
+  });
+
+  it('returns all matches without silent 100-result truncation when maxResults is omitted', () => {
+    const many: SanctionRecord[] = Array.from({ length: 135 }, (_, i) => ({
+      id: `OFAC-DUP-${i}`,
+      source: 'OFAC',
+      type: 'individual',
+      name: `SMITH, John ${i}`,
+    }));
+    const idx = new SanctionsIndex(many);
+    const allHits = idx.search({
+      name: 'John Smith',
+      threshold: 75,
+      entityType: 'all',
+      sources: ['OFAC'],
+    });
+    expect(allHits).toHaveLength(135);
   });
 });
