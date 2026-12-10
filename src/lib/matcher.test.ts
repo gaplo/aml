@@ -14,6 +14,16 @@ const SAMPLE_RECORDS: SanctionRecord[] = [
     dobs: ['1962-11-23'],
   },
   {
+    id: 'OFAC-NON-SDN-9640',
+    source: 'OFAC-NON-SDN',
+    type: 'individual',
+    name: 'ABU TEIR, Mohammed',
+    aliases: ['Mohammed Abu Teir'],
+    programs: ['NS-PLC'],
+    countries: ['West Bank'],
+    dobs: ['1951'],
+  },
+  {
     id: 'UN-1',
     source: 'UN',
     type: 'individual',
@@ -66,7 +76,7 @@ describe('AML matcher utilities', () => {
 
 describe('SanctionsIndex search', () => {
   const index = new SanctionsIndex(SAMPLE_RECORDS);
-  const allSources = ['OFAC', 'UN', 'UK'] as const;
+  const allSources = ['OFAC', 'OFAC-NON-SDN', 'UN', 'UK'] as const;
 
   it('matches reversed LAST, First names as 100% exact match', () => {
     const hits = index.search({
@@ -170,6 +180,23 @@ describe('SanctionsIndex search', () => {
       sources: [...allSources],
     });
     expect(onlyEntities).toHaveLength(0);
+
+    const onlyNonSdn = index.search({
+      name: 'Mohammed Abu Teir',
+      threshold: 80,
+      entityType: 'all',
+      sources: ['OFAC-NON-SDN'],
+    });
+    expect(onlyNonSdn).toHaveLength(1);
+    expect(onlyNonSdn[0].record.source).toBe('OFAC-NON-SDN');
+
+    const excludedNonSdn = index.search({
+      name: 'Mohammed Abu Teir',
+      threshold: 80,
+      entityType: 'all',
+      sources: ['OFAC'],
+    });
+    expect(excludedNonSdn).toHaveLength(0);
   });
 
   it('screens 20,000 records quickly (< 250ms)', () => {

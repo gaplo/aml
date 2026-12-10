@@ -1,12 +1,19 @@
 {
   "mode": "sample",
   "generatedAt": "2026-12-08T00:00:00.000Z",
-  "totalCount": 12,
+  "totalCount": 14,
   "sources": [
     {
       "source": "OFAC",
       "label": "US OFAC SDN",
       "count": 5,
+      "status": "sample",
+      "fetchedAt": "2026-12-08T00:00:00.000Z"
+    },
+    {
+      "source": "OFAC-NON-SDN",
+      "label": "US OFAC Non-SDN",
+      "count": 2,
       "status": "sample",
       "fetchedAt": "2026-12-08T00:00:00.000Z"
     },
@@ -77,6 +84,27 @@
       "programs": ["DPRK2"],
       "countries": ["Korea, North"],
       "remarks": "Bulk carrier. Sample record for local development."
+    },
+    {
+      "id": "OFAC-NON-SDN-9640",
+      "source": "OFAC-NON-SDN",
+      "type": "individual",
+      "name": "ABU TEIR, Mohammed",
+      "aliases": ["Mohammed Abu Teir"],
+      "programs": ["NS-PLC"],
+      "countries": ["West Bank"],
+      "dobs": ["1951"],
+      "remarks": "OFAC Consolidated Non-SDN sample record."
+    },
+    {
+      "id": "OFAC-NON-SDN-31001",
+      "source": "OFAC-NON-SDN",
+      "type": "entity",
+      "name": "GAZPROM NEFT",
+      "aliases": ["JSC Gazprom Neft", "Gazpromneft"],
+      "programs": ["UKRAINE-EO13662", "SSI"],
+      "countries": ["Russia"],
+      "remarks": "Sectoral Sanctions Identifications (Non-SDN) sample record."
     },
     {
       "id": "UN-QDi.001",

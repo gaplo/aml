@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Fetches official public sanctions lists (US OFAC SDN, UN Consolidated, UK Sanctions List)
+ * Fetches official public sanctions lists (US OFAC SDN, US OFAC Non-SDN, UN Consolidated, UK Sanctions List)
  * and builds a compact, browser-ready JSON index at public/data/sanctions.json.
  *
  * Zero external dependencies — runs on Node 20+ (including GitHub Actions).
@@ -200,22 +200,13 @@ function compactRecord(rec) {
 }
 
 /**
- * 1. US OFAC SDN List (SDN.CSV + ALT.CSV + ADD.CSV)
+ * Shared parser for US OFAC CSV list exports (SDN and Consolidated Non-SDN share the same schema).
  */
-async function fetchOfac() {
-  const sdnRes = await fetchText([
-    'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV',
-    'https://www.treasury.gov/ofac/downloads/sdn.csv',
-  ]);
+async function fetchOfacCsvList({ primaryUrls, altUrls, addUrls, source, idPrefix }) {
+  const primRes = await fetchText(primaryUrls);
   const [altRes, addRes] = await Promise.all([
-    fetchText([
-      'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/ALT.CSV',
-      'https://www.treasury.gov/ofac/downloads/alt.csv',
-    ]).catch(() => ({ text: '' })),
-    fetchText([
-      'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/ADD.CSV',
-      'https://www.treasury.gov/ofac/downloads/add.csv',
-    ]).catch(() => ({ text: '' })),
+    fetchText(altUrls).catch(() => ({ text: '' })),
+    fetchText(addUrls).catch(() => ({ text: '' })),
   ]);
 
   const aliasesById = new Map();
@@ -237,7 +228,7 @@ async function fetchOfac() {
   }
 
   const records = [];
-  for (const row of parseCsv(sdnRes.text)) {
+  for (const row of parseCsv(primRes.text)) {
     const entNum = cleanOfacValue(row[0]);
     const name = cleanOfacValue(row[1]);
     if (!entNum || !name) continue;
@@ -257,8 +248,8 @@ async function fetchOfac() {
 
     records.push(
       compactRecord({
-        id: `OFAC-${entNum}`,
-        source: 'OFAC',
+        id: `${idPrefix}-${entNum}`,
+        source,
         type,
         name,
         aliases: aliasesById.get(entNum) || [],
@@ -270,7 +261,52 @@ async function fetchOfac() {
     );
   }
 
-  return { records, url: sdnRes.url };
+  return { records, url: primRes.url };
+}
+
+/**
+ * 1a. US OFAC SDN List (SDN.CSV + ALT.CSV + ADD.CSV)
+ */
+async function fetchOfacSdn() {
+  return fetchOfacCsvList({
+    primaryUrls: [
+      'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/SDN.CSV',
+      'https://www.treasury.gov/ofac/downloads/sdn.csv',
+    ],
+    altUrls: [
+      'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/ALT.CSV',
+      'https://www.treasury.gov/ofac/downloads/alt.csv',
+    ],
+    addUrls: [
+      'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/ADD.CSV',
+      'https://www.treasury.gov/ofac/downloads/add.csv',
+    ],
+    source: 'OFAC',
+    idPrefix: 'OFAC',
+  });
+}
+
+/**
+ * 1b. US OFAC Consolidated Non-SDN List (CONS_PRIM.CSV + CONS_ALT.CSV + CONS_ADD.CSV)
+ * Includes SSI, NS-CMIC, FSE, NS-MBS, CAPTA, and NS-PLC lists.
+ */
+async function fetchOfacNonSdn() {
+  return fetchOfacCsvList({
+    primaryUrls: [
+      'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/CONS_PRIM.CSV',
+      'https://www.treasury.gov/ofac/downloads/consolidated/cons_prim.csv',
+    ],
+    altUrls: [
+      'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/CONS_ALT.CSV',
+      'https://www.treasury.gov/ofac/downloads/consolidated/cons_alt.csv',
+    ],
+    addUrls: [
+      'https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/CONS_ADD.CSV',
+      'https://www.treasury.gov/ofac/downloads/consolidated/cons_add.csv',
+    ],
+    source: 'OFAC-NON-SDN',
+    idPrefix: 'OFAC-NON-SDN',
+  });
 }
 
 function decodeXmlEntities(str) {
@@ -493,7 +529,8 @@ async function main() {
   console.log(`[fetch-sanctions] Starting update at ${startedAt}...`);
 
   const jobs = [
-    { source: 'OFAC', label: 'US OFAC SDN', fn: fetchOfac },
+    { source: 'OFAC', label: 'US OFAC SDN', fn: fetchOfacSdn },
+    { source: 'OFAC-NON-SDN', label: 'US OFAC Non-SDN', fn: fetchOfacNonSdn },
     { source: 'UN', label: 'UN Consolidated', fn: fetchUn },
     { source: 'UK', label: 'UK Sanctions List', fn: fetchUkSanctions },
   ];

@@ -1,7 +1,7 @@
 {
   "name": "aml-sanctions-screener",
   "private": true,
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Client-side AML sanctions screening tool hosted on GitHub Pages with daily automated updates via GitHub Actions.",
   "type": "module",
   "scripts": {

@@ -7,11 +7,18 @@ import type { SanctionsDataset } from './types';
 const MOCK_DATASET: SanctionsDataset = {
   mode: 'sample',
   generatedAt: '2026-12-08T00:00:00.000Z',
-  totalCount: 2,
+  totalCount: 3,
   sources: [
     {
       source: 'OFAC',
       label: 'US OFAC SDN',
+      count: 1,
+      status: 'sample',
+      fetchedAt: '2026-12-08T00:00:00.000Z',
+    },
+    {
+      source: 'OFAC-NON-SDN',
+      label: 'US OFAC Non-SDN',
       count: 1,
       status: 'sample',
       fetchedAt: '2026-12-08T00:00:00.000Z',
@@ -34,6 +41,15 @@ const MOCK_DATASET: SanctionsDataset = {
       programs: ['VENEZUELA'],
       countries: ['Venezuela'],
       dobs: ['1962-11-23'],
+    },
+    {
+      id: 'OFAC-NON-SDN-31001',
+      source: 'OFAC-NON-SDN',
+      type: 'entity',
+      name: 'GAZPROM NEFT',
+      aliases: ['JSC Gazprom Neft'],
+      programs: ['UKRAINE-EO13662', 'SSI'],
+      countries: ['Russia'],
     },
     {
       id: 'UN-QDi.001',
@@ -144,5 +160,28 @@ describe('App UI', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('screens OFAC Non-SDN records and respects the OFAC Non-SDN source toggle', async () => {
+    render(<App />);
+
+    const screenBtn = await waitFor(() => {
+      const btn = screen.getByRole('button', { name: 'Screen Name' }) as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+      return btn;
+    });
+
+    const nameInput = screen.getByLabelText('Client name') as HTMLInputElement;
+    fireEvent.change(nameInput, { target: { value: 'Gazprom Neft' } });
+    fireEvent.click(screenBtn);
+
+    expect(screen.getByText('GAZPROM NEFT')).toBeTruthy();
+
+    // Disable OFAC Non-SDN toggle and re-screen — match should disappear
+    fireEvent.click(screen.getByRole('button', { name: 'OFAC Non-SDN' }));
+    fireEvent.click(screenBtn);
+
+    expect(screen.queryByText('GAZPROM NEFT')).toBeNull();
+    expect(screen.getByText(/No Sanctions Matches Found/i)).toBeTruthy();
   });
 });

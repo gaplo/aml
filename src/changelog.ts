@@ -11,6 +11,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.3',
+    label: 'Preview',
+    date: '2026-12-09',
+    changes: [
+      'Added US OFAC Consolidated Non-SDN list support (SSI, NS-CMIC, FSE, NS-MBS, CAPTA, NS-PLC).',
+      'Added separate OFAC SDN and OFAC Non-SDN source toggles in the screening UI.',
+    ],
+  },
+  {
     version: '0.0.2',
     label: 'Preview',
     date: '2026-12-08',

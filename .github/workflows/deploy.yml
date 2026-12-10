@@ -41,7 +41,7 @@ jobs:
       - name: Run matcher unit tests
         run: npm test
 
-      - name: Fetch latest official sanctions lists (OFAC, UN, UK)
+      - name: Fetch latest official sanctions lists (OFAC SDN & Non-SDN, UN, UK)
         run: npm run update-data
 
       - name: Build static site

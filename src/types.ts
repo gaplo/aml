@@ -1,4 +1,4 @@
-export type SanctionsSource = 'OFAC' | 'UN' | 'UK';
+export type SanctionsSource = 'OFAC' | 'OFAC-NON-SDN' | 'UN' | 'UK';
 
 export type EntityType = 'individual' | 'entity' | 'vessel' | 'aircraft' | 'unknown';
 

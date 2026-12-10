@@ -10,7 +10,14 @@ import type {
   SearchHit,
 } from './types';
 
-const ALL_SOURCES: SanctionsSource[] = ['OFAC', 'UN', 'UK'];
+const ALL_SOURCES: SanctionsSource[] = ['OFAC', 'OFAC-NON-SDN', 'UN', 'UK'];
+
+const SOURCE_LABELS: Record<SanctionsSource, string> = {
+  OFAC: 'OFAC SDN',
+  'OFAC-NON-SDN': 'OFAC Non-SDN',
+  UN: 'UN',
+  UK: 'UK',
+};
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -215,8 +222,8 @@ export default function App() {
             <span className="version-badge">v{APP_VERSION}</span>
           </h1>
           <p className="subtitle">
-            Fuzzy &amp; phonetic name screening against US OFAC, UN Security Council, and UK
-            Sanctions lists.
+            Fuzzy &amp; phonetic name screening against US OFAC (SDN &amp; Non-SDN), UN Security
+            Council, and UK Sanctions lists.
           </p>
         </div>
         <div className="header-actions no-print">
@@ -276,7 +283,7 @@ export default function App() {
           <strong>AML Sanctions Screening Record (v{APP_VERSION})</strong>
           <br />
           Client Screened: <strong>{submittedName}</strong> | Threshold: {threshold}% | Lists:{' '}
-          {selectedSources.join(', ')}
+          {selectedSources.map((s) => SOURCE_LABELS[s]).join(', ')}
           {yearOfBirth ? ` | YOB: ${yearOfBirth}` : ''}
           {country ? ` | Country: ${country}` : ''}
           <br />
@@ -356,7 +363,7 @@ export default function App() {
                       className={`toggle-pill ${selectedSources.includes(src) ? 'active' : ''}`}
                       onClick={() => toggleSource(src)}
                     >
-                      {src}
+                      {SOURCE_LABELS[src]}
                     </button>
                   ))}
                 </div>
@@ -547,9 +554,10 @@ export default function App() {
             <div className="clear-banner">
               <h3>No Sanctions Matches Found</h3>
               <p>
-                “{submittedName}” did not match any record in {selectedSources.join(', ')} at the{' '}
-                {threshold}% threshold. Consider lowering the threshold to 65–70% if you expect heavy
-                spelling variations.
+                “{submittedName}” did not match any record in{' '}
+                {selectedSources.map((s) => SOURCE_LABELS[s]).join(', ')} at the {threshold}%
+                threshold. Consider lowering the threshold to 65–70% if you expect heavy spelling
+                variations.
               </p>
             </div>
           ) : (
@@ -572,7 +580,7 @@ export default function App() {
                     <div className="badges">
                       <span className={`badge ${scoreClass(hit.score)}`}>{hit.score}% Match</span>
                       <span className="badge">{hit.reason}</span>
-                      <span className="badge">{hit.record.source}</span>
+                      <span className="badge">{SOURCE_LABELS[hit.record.source]}</span>
                       <span className="badge" style={{ textTransform: 'capitalize' }}>
                         {hit.record.type}
                       </span>
@@ -691,7 +699,7 @@ export default function App() {
                       {row.hits[0] ? (
                         <>
                           {row.hits[0].record.name}{' '}
-                          <span className="badge">{row.hits[0].record.source}</span>
+                          <span className="badge">{SOURCE_LABELS[row.hits[0].record.source]}</span>
                         </>
                       ) : (
                         '—'

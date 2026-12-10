@@ -4,6 +4,13 @@ All notable changes to the **AML Sanctions Screener** will be documented in this
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.3] - 2026-12-09 (Preview)
+
+### Added
+- Added support for the **US OFAC Consolidated Sanctions List (Non-SDN)** (`CONS_PRIM.CSV`, `CONS_ALT.CSV`, `CONS_ADD.CSV`), covering SSI, NS-CMIC, FSE, NS-MBS, CAPTA, and NS-PLC lists.
+- Added an independent **`OFAC Non-SDN`** source toggle alongside `OFAC SDN`, `UN`, and `UK` in the screening UI.
+- Added unit tests for Non-SDN list matching and source filtering.
+
 ## [0.0.2] - 2026-12-08 (Preview)
 
 ### Added
