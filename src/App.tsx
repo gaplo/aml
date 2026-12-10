@@ -80,9 +80,9 @@ export default function App() {
     const sampleUrl = `${import.meta.env.BASE_URL}data/sanctions.sample.json`;
 
     async function loadDataset() {
-      let res = await fetch(liveUrl);
+      let res = await fetch(liveUrl, { cache: 'no-store' });
       if (!res.ok) {
-        res = await fetch(sampleUrl);
+        res = await fetch(sampleUrl, { cache: 'no-store' });
       }
       if (!res.ok) {
         throw new Error(`HTTP ${res.status} loading sanctions index`);
@@ -263,7 +263,16 @@ export default function App() {
               <>
                 <strong>Live Official Lists Loaded:</strong>{' '}
                 {dataset.totalCount.toLocaleString()} records • Updated{' '}
-                {formatDate(dataset.generatedAt)}
+                {formatDate(dataset.generatedAt)}{' '}
+                <a
+                  href="https://github.com/gaplo/aml/actions/workflows/deploy.yml"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="link-btn no-print"
+                  style={{ marginLeft: 6 }}
+                >
+                  Force Update ↗
+                </a>
               </>
             )}
           </div>
