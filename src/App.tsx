@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { APP_VERSION, CHANGELOG } from './changelog';
+import AuditWorkingPaperModal from './components/AuditWorkingPaperModal';
 import { exportBatchCsv, exportSingleSearchCsv } from './lib/exportReport';
 import { SanctionsIndex } from './lib/matcher';
 import type {
@@ -64,6 +65,7 @@ export default function App() {
   const [batchText, setBatchText] = useState('');
   const [batchResults, setBatchResults] = useState<BatchRowResult[] | null>(null);
   const [showChangelog, setShowChangelog] = useState(false);
+  const [showWorkingPaper, setShowWorkingPaper] = useState(false);
 
   useEffect(() => {
     if (!showChangelog) return;
@@ -214,7 +216,8 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${showWorkingPaper ? 'printing-working-paper' : ''}`}>
+      <div className="main-content">
       <header className="header">
         <div className="title-group">
           <h1>
@@ -522,6 +525,13 @@ export default function App() {
             <div className="results-actions no-print">
               <button
                 type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => setShowWorkingPaper(true)}
+              >
+                Audit Working Paper
+              </button>
+              <button
+                type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() =>
                   exportSingleSearchCsv(
@@ -539,13 +549,6 @@ export default function App() {
                 }
               >
                 Export CSV
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => window.print()}
-              >
-                Print / Save PDF
               </button>
             </div>
           </div>
@@ -745,6 +748,22 @@ export default function App() {
           </button>
         </div>
       </footer>
+      </div>
+
+      {showWorkingPaper && dataset && singleHits !== null && submittedName && screenedAt && (
+        <AuditWorkingPaperModal
+          clientName={submittedName}
+          threshold={threshold}
+          selectedSources={selectedSources}
+          yearOfBirth={yearOfBirth}
+          country={country}
+          screenedAt={screenedAt}
+          hits={singleHits}
+          dataset={dataset}
+          sourceLabels={SOURCE_LABELS}
+          onClose={() => setShowWorkingPaper(false)}
+        />
+      )}
 
       {showChangelog && (
         <div

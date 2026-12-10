@@ -11,6 +11,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.0.4',
+    label: 'Preview',
+    date: '2026-12-09',
+    changes: [
+      'Added 2-page Audit Working Paper report generator (Sections 1–5) with Print / Save PDF support.',
+      'Prompts for Prepared By (Your Name) and optional engagement details when generating the report.',
+      'Added interactive hit dispositions (False Positive / True Match) that dynamically update KPI counts and the Audit Conclusion.',
+    ],
+  },
+  {
     version: '0.0.3',
     label: 'Preview',
     date: '2026-12-09',

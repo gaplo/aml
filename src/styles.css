@@ -657,7 +657,312 @@ body {
   display: none;
 }
 
+.print-only-inline {
+  display: none;
+}
+
+/* ==================== Audit Working Paper Modal & Document ==================== */
+.wp-modal-backdrop {
+  align-items: flex-start;
+  overflow-y: auto;
+  padding: 24px 16px;
+}
+
+.wp-modal-container {
+  width: 100%;
+  max-width: 920px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.wp-controls {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
+  padding: 16px 20px;
+}
+
+.wp-controls-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.wp-controls-header h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.modal-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-light);
+}
+
+.wp-controls-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.wp-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px 14px;
+}
+
+.wp-field label {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.wp-field input {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: 0.86rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.wp-field input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+}
+
+.field-error {
+  margin-top: 4px;
+  font-size: 0.76rem;
+  color: var(--danger);
+  font-weight: 500;
+}
+
+/* Printable Working Paper Sheets */
+.wp-sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.wp-sheet {
+  background: #ffffff;
+  color: #111827;
+  border-radius: 4px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.25);
+  padding: 36px 40px 26px;
+  min-height: 1040px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.wp-doc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #111827;
+  margin-bottom: 16px;
+}
+
+.wp-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #4b5563;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.wp-doc-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #111827;
+  letter-spacing: -0.01em;
+}
+
+.wp-ref-box {
+  border: 1.5px solid #111827;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #111827;
+  background: #ffffff;
+  white-space: nowrap;
+}
+
+.wp-section-heading {
+  margin: 18px 0 10px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #111827;
+  background: #f3f4f6;
+  border-left: 3.5px solid #1e3a8a;
+}
+
+.wp-scope-text {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: #1f2937;
+}
+
+.wp-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.wp-table th,
+.wp-table td {
+  border: 1px solid #d1d5db;
+  padding: 7px 10px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.wp-kv-table .wp-label {
+  width: 21%;
+  background: #f3f4f6;
+  font-weight: 700;
+  color: #111827;
+}
+
+.wp-kv-table .wp-val {
+  width: 29%;
+  background: #ffffff;
+  color: #111827;
+}
+
+.wp-placeholder {
+  color: #6b7280;
+}
+
+.wp-lists-table thead th {
+  background: #f3f4f6;
+  font-weight: 700;
+  color: #111827;
+}
+
+.wp-lists-table td {
+  width: 50%;
+  color: #1f2937;
+}
+
+.wp-check {
+  font-size: 13px;
+  margin-right: 6px;
+}
+
+.wp-kpi-table thead th {
+  width: 25%;
+  background: #f3f4f6;
+  font-weight: 700;
+  color: #111827;
+  text-align: center;
+}
+
+.wp-kpi-table tbody td {
+  text-align: center;
+  font-weight: 700;
+  font-size: 13.5px;
+  color: #111827;
+  padding: 9px 10px;
+}
+
+/* Deep Navy Header Table on Page 2 */
+.wp-alert-table thead th {
+  background: #1e3a8a;
+  color: #ffffff;
+  font-weight: 700;
+  border-color: #1e3a8a;
+  font-size: 11.5px;
+}
+
+.wp-alert-table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+.wp-alert-table tbody td {
+  min-height: 28px;
+  height: 30px;
+}
+
+.wp-cell-sub {
+  font-size: 10.5px;
+  color: #4b5563;
+  margin-top: 2px;
+}
+
+.wp-inline-select,
+.wp-inline-input,
+.wp-inline-textarea {
+  width: 100%;
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 4px 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #111827;
+}
+
+.wp-inline-textarea {
+  resize: vertical;
+}
+
+.wp-conclusion-box {
+  border: 1px solid #d1d5db;
+  border-left: 3.5px solid #111827;
+  background: #ffffff;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  color: #111827;
+  line-height: 1.55;
+}
+
+.wp-conclusion-box em {
+  color: #4b5563;
+}
+
+.wp-disclaimer-note {
+  margin: 14px 0 0;
+  font-size: 10.5px;
+  color: #6b7280;
+  line-height: 1.45;
+}
+
+.wp-footer {
+  margin-top: 24px;
+  padding-top: 10px;
+  border-top: 1px solid #d1d5db;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #6b7280;
+}
+
 @media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   body {
     background: #ffffff;
   }
@@ -672,6 +977,9 @@ body {
     border-radius: 6px;
     font-size: 0.85rem;
   }
+  .print-only-inline {
+    display: inline;
+  }
   .app-shell {
     max-width: 100%;
     padding: 0;
@@ -679,6 +987,33 @@ body {
   .hit-card {
     box-shadow: none;
     break-inside: avoid;
+  }
+  .printing-working-paper .main-content {
+    display: none !important;
+  }
+  .printing-working-paper .wp-modal-backdrop {
+    position: static;
+    background: transparent;
+    padding: 0;
+    display: block;
+    overflow: visible;
+  }
+  .printing-working-paper .wp-modal-container {
+    max-width: 100%;
+    gap: 0;
+  }
+  .printing-working-paper .wp-sheets {
+    gap: 0;
+  }
+  .printing-working-paper .wp-sheet {
+    box-shadow: none;
+    border-radius: 0;
+    padding: 12mm 12mm 10mm;
+    min-height: 268mm;
+  }
+  .printing-working-paper .wp-page-break {
+    break-before: page;
+    page-break-before: always;
   }
 }
 
