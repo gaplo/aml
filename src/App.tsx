@@ -263,16 +263,7 @@ export default function App() {
               <>
                 <strong>Live Official Lists Loaded:</strong>{' '}
                 {dataset.totalCount.toLocaleString()} records • Updated{' '}
-                {formatDate(dataset.generatedAt)}{' '}
-                <a
-                  href="https://github.com/gaplo/aml/actions/workflows/deploy.yml"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="link-btn no-print"
-                  style={{ marginLeft: 6 }}
-                >
-                  Force Update ↗
-                </a>
+                {formatDate(dataset.generatedAt)}
               </>
             )}
           </div>
